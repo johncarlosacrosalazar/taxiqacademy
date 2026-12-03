@@ -1,4 +1,4 @@
-﻿import { recordActivity } from "./audit";
+import { recordActivity } from "./audit";
 import Stripe from "stripe";
 import type { User } from "@/generated/prisma/client";
 import { readCourseSettings } from "@/lib/course-settings";
@@ -9,6 +9,7 @@ import { getOriginConfig } from "./origins";
 import { lock } from "./services";
 
 export function paymentMode() {
+  if (process.env.PAYMENTS_MODE === "demo") return "mock";
   if (
     process.env.PAYMENTS_MODE === "mock" &&
     process.env.NODE_ENV === "development" &&
