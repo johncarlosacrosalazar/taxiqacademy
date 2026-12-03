@@ -1,9 +1,11 @@
 import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { recordActivity } from "./audit";
 import { db } from "./db";
 import { sendMail } from "./mail";
 import { getOriginConfig } from "./origins";
+import { impersonation } from "./impersonation";
 const origins = getOriginConfig();
 function recordAuthActivity(userId: string, action: string) {
   return recordActivity(db, { actorId: userId, action, targetId: userId });
@@ -12,6 +14,7 @@ export const auth = betterAuth({
   database: prismaAdapter(db, { provider: "postgresql" }),
   baseURL: origins.baseURL,
   trustedOrigins: origins.trustedOrigins,
+  plugins: [impersonation()],
   databaseHooks: {
     user: {
       create: {
@@ -27,13 +30,37 @@ export const auth = betterAuth({
     },
     session: {
       create: {
-        after: async (session) =>
-          recordAuthActivity(session.userId, "SIGNED_IN"),
+        before: async ({ userId }) => {
+          const active = await db.user.findUnique({
+            where: { id: userId, deletedAt: null },
+            select: { id: true },
+          });
+          if (!active)
+            throw new APIError("FORBIDDEN", {
+              message: "This account is unavailable.",
+            });
+        },
+        after: async (session) => {
+          if (!session.impersonatedBy)
+            await recordAuthActivity(session.userId, "SIGNED_IN");
+        },
       },
       delete: {
         after: async (session, context) => {
-          if (context?.path === "/sign-out")
+          if (context?.path === "/sign-out" && !session.impersonatedBy)
             await recordAuthActivity(session.userId, "SIGNED_OUT");
+        },
+      },
+    },
+    verification: {
+      create: {
+        before: async ({ identifier, value }) => {
+          if (!identifier.startsWith("reset-password:")) return;
+          const active = await db.user.findUnique({
+            where: { id: value, deletedAt: null },
+            select: { id: true },
+          });
+          if (!active) return false;
         },
       },
     },
@@ -73,5 +100,11 @@ export const auth = betterAuth({
       ),
   },
   rateLimit: { enabled: true, window: 60, max: 30 },
-  session: { expiresIn: 60 * 60 * 24 * 7, updateAge: 60 * 60 * 24 },
+  session: {
+    expiresIn: 60 * 60 * 24 * 7,
+    updateAge: 60 * 60 * 24,
+    additionalFields: {
+      impersonatedBy: { type: "string", required: false, input: false },
+    },
+  },
 });

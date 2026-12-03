@@ -10,11 +10,25 @@ export class AppError extends Error {
     super(message);
   }
 }
-export async function getUser() {
+export async function getIdentity() {
   const session = await auth.api.getSession({ headers: await headers() });
-  return session
-    ? db.user.findUnique({ where: { id: session.user.id } })
-    : null;
+  if (!session) return null;
+  const impersonatedBy = session.session.impersonatedBy;
+  const user = await db.user.findUnique({
+    where: { id: session.user.id, deletedAt: null },
+  });
+  if (!user) return null;
+  if (impersonatedBy) {
+    const admin = await db.user.findUnique({
+      where: { id: impersonatedBy, deletedAt: null, roles: { has: "ADMIN" } },
+      select: { id: true },
+    });
+    if (!admin || user.roles.includes("ADMIN")) return null;
+  }
+  return { user, impersonating: Boolean(impersonatedBy) };
+}
+export async function getUser() {
+  return (await getIdentity())?.user ?? null;
 }
 export async function requireUser() {
   const user = await getUser();

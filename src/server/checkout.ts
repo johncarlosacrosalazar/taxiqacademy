@@ -233,12 +233,12 @@ async function settleStripeSession(
 
   await db.$transaction(async (tx) => {
     await lock(tx, order.courseId);
-    const current = await tx.courseCheckout.findUniqueOrThrow({
+    const current = await tx.courseCheckout.findUnique({
       where: { id },
       include: { revision: true },
     });
     if (
-      current.status !== "PENDING" ||
+      current?.status !== "PENDING" ||
       (current.stripeSessionId && current.stripeSessionId !== session.id)
     )
       return;

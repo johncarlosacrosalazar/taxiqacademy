@@ -20,6 +20,7 @@ import {
   LearnPressImportError,
 } from "@/server/import-learnpress";
 import { startCheckout } from "@/server/checkout";
+import { changeUserDeletion } from "@/server/user-deletion";
 type Context = { params: Promise<{ path: string[] }> };
 const answersSchema = z.record(
   z.string().max(100),
@@ -85,6 +86,16 @@ async function handle(request: NextRequest, context: Context) {
     const body = raw ? JSON.parse(raw) : {};
     if (
       request.method === "POST" &&
+      area === "users" &&
+      id &&
+      path.length === 3
+    ) {
+      requireRole(user, "ADMIN");
+      const operation = z.enum(["soft-delete", "restore", "delete-permanently"]).parse(action);
+      return NextResponse.json(await changeUserDeletion(user.id, id, operation));
+    }
+    if (
+      request.method === "POST" &&
       area === "courses" &&
       id &&
       action === "checkout" &&
@@ -123,7 +134,7 @@ async function handle(request: NextRequest, context: Context) {
         })
         .parse(body);
       const target = await db.user.findUnique({
-        where: { email: input.email.toLowerCase() },
+        where: { email: input.email.toLowerCase(), deletedAt: null },
       });
       if (!target)
         throw new AppError(404, "No registered user has that email address.");

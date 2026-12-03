@@ -4,7 +4,7 @@ import { pageUser } from "@/server/access";
 import { db } from "@/server/db";
 import { PageHeading, Empty, ViewCourseArrow } from "@/components/ui";
 import { ActionButton } from "@/components/actions";
-import { RevokeEnrollment } from "@/components/admin-actions";
+import { RevokeEnrollment, SwitchAccount } from "@/components/admin-actions";
 import { AdminManagement } from "@/components/admin-management";
 import { AdminSidebar } from "@/components/admin-sidebar";
 import {
@@ -18,8 +18,10 @@ import {
   ClipboardList,
   Plus,
   ChevronRight,
+  ChevronDown,
   SlidersHorizontal,
 } from "lucide-react";
+import { AdminUserSearch } from "@/components/admin-user-search";
 const sections = {
   courses: {
     title: "Courses",
@@ -54,7 +56,12 @@ export default async function Admin({
   searchParams,
 }: {
   searchParams: Promise<
-    { tab?: string; account?: string; activityPage?: string } & ProgressFilters
+    {
+      tab?: string;
+      account?: string;
+      activityPage?: string;
+      userSearch?: string;
+    } & ProgressFilters
   >;
 }) {
   const user = await pageUser("ADMIN");
@@ -62,6 +69,7 @@ export default async function Admin({
     tab: requestedTab,
     account,
     activityPage,
+    userSearch,
     ...progressFilters
   } = await searchParams;
   const tab =
@@ -69,6 +77,10 @@ export default async function Admin({
       ? (requestedTab as keyof typeof sections)
       : "courses";
   const section = sections[tab];
+  const userQuery =
+    tab === "users" && typeof userSearch === "string"
+      ? userSearch.trim().slice(0, 254)
+      : "";
   const accountFilter =
     tab === "activity" && typeof account === "string"
       ? account.trim().slice(0, 254)
@@ -105,6 +117,14 @@ export default async function Admin({
     supportCourses,
   ] = await Promise.all([
     db.user.findMany({
+      where: userQuery
+        ? {
+            OR: [
+              { email: { contains: userQuery, mode: "insensitive" } },
+              { name: { contains: userQuery, mode: "insensitive" } },
+            ],
+          }
+        : undefined,
       orderBy: { createdAt: "desc" },
       take: 200,
       select: {
@@ -113,6 +133,7 @@ export default async function Admin({
         email: true,
         roles: true,
         emailVerified: true,
+        deletedAt: true,
       },
     }),
     db.course.findMany({
@@ -296,7 +317,7 @@ export default async function Admin({
                       ? "Recent activity"
                       : "Awaiting review"}
             </h2>
-            <span>
+            <span aria-live={tab === "users" ? "polite" : undefined}>
               {
                 {
                   courses: courses.length,
@@ -417,59 +438,112 @@ export default async function Admin({
             />
           ))}
         {tab === "users" && (
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Name</th>
-                  <th>Email</th>
-                  <th>Roles</th>
-                  <th>Email verified</th>
-                  <th>Learning</th>
-                </tr>
-              </thead>
-              <tbody>
-                {users.map((u) => (
-                  <tr key={u.id}>
-                    <td>
-                      <strong>{u.name}</strong>
-                    </td>
-                    <td>{u.email}</td>
-                    <td>
-                      <div className="admin-role-list">
-                        {u.roles.map((role) => (
-                          <span
-                            className={`admin-role ${role === "ADMIN" ? "admin-role-primary" : ""}`}
-                            key={role}
-                          >
-                            {role.charAt(0) + role.slice(1).toLowerCase()}
-                          </span>
-                        ))}
-                      </div>
-                    </td>
-                    <td>
-                      <span
-                        className={`admin-verification ${u.emailVerified ? "is-verified" : ""}`}
-                      >
-                        {u.emailVerified && (
-                          <CircleCheck size={14} aria-hidden="true" />
-                        )}
-                        {u.emailVerified ? "Verified" : "Pending"}
-                      </span>
-                    </td>
-                    <td>
-                      <Link
-                        href={`/admin?tab=progress&userId=${u.id}`}
-                        className="outline-button small-button"
-                      >
-                        View progress
-                      </Link>
-                    </td>
+          <>
+            <AdminUserSearch query={userQuery} />
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Roles</th>
+                    <th>Email verified</th>
+                    <th className="admin-user-actions-cell">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {users.length === 0 && (
+                    <tr>
+                      <td colSpan={5}>No users found.</td>
+                    </tr>
+                  )}
+                  {users.map((u) => (
+                    <tr key={u.id}>
+                      <td>
+                        <strong>{u.name}</strong>
+                        {u.deletedAt && <small>Soft-deleted</small>}
+                      </td>
+                      <td>{u.email}</td>
+                      <td>
+                        <div className="admin-role-list">
+                          {u.roles.map((role) => (
+                            <span
+                              className={`admin-role ${role === "ADMIN" ? "admin-role-primary" : ""}`}
+                              key={role}
+                            >
+                              {role.charAt(0) + role.slice(1).toLowerCase()}
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                      <td>
+                        <span
+                          className={`admin-verification ${u.emailVerified ? "is-verified" : ""}`}
+                        >
+                          {u.emailVerified && (
+                            <CircleCheck size={14} aria-hidden="true" />
+                          )}
+                          {u.emailVerified ? "Verified" : "Pending"}
+                        </span>
+                      </td>
+                      <td className="admin-user-actions-cell">
+                        <button
+                          type="button"
+                          className="admin-user-actions-trigger"
+                          popoverTarget={`user-actions-${u.id}`}
+                          aria-label={`Actions for ${u.email}`}
+                        >
+                          Actions <ChevronDown size={14} aria-hidden="true" />
+                        </button>
+                        <div
+                          key={String(Boolean(u.deletedAt))}
+                          id={`user-actions-${u.id}`}
+                          popover="auto"
+                          className="admin-user-actions-popover"
+                        >
+                          <Link
+                            href={`/admin?tab=progress&userId=${u.id}`}
+                            className="admin-user-action-item"
+                          >
+                            View progress
+                          </Link>
+                          {!u.deletedAt && !u.roles.includes("ADMIN") && (
+                            <SwitchAccount userId={u.id} email={u.email} />
+                          )}
+                          {u.id !== user.id &&
+                            (u.deletedAt ? (
+                              <>
+                                <ActionButton
+                                  path={`users/${u.id}/restore`}
+                                  className="admin-user-action-item"
+                                >
+                                  Restore account
+                                </ActionButton>
+                                <ActionButton
+                                  path={`users/${u.id}/delete-permanently`}
+                                  className="admin-user-action-item admin-user-action-danger"
+                                  confirmMessage={`Permanently delete ${u.email}? This erases their account data and any courses they own, including other learners’ enrollment and progress in those courses. This cannot be undone.`}
+                                >
+                                  Delete permanently
+                                </ActionButton>
+                              </>
+                            ) : (
+                              <ActionButton
+                                path={`users/${u.id}/soft-delete`}
+                                className="admin-user-action-item admin-user-action-danger"
+                                confirmMessage={`Delete ${u.email}? This signs them out and blocks sign-in. Their data is kept, and an admin can restore the account.`}
+                              >
+                                Delete
+                              </ActionButton>
+                            ))}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
         {tab === "enrollments" && (
           <div className="table-wrap">

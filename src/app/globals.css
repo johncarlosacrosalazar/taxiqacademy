@@ -1194,6 +1194,19 @@ input[type="radio"] {
   gap: 9px;
   font-size: 12px;
 }
+.impersonation-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 16px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--gold-border);
+  background: var(--gold-soft);
+  color: var(--ink);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
 .table-wrap {
   overflow-x: auto;
   border: 1px solid var(--line);

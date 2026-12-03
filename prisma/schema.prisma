@@ -12,14 +12,18 @@ model User {
   emailVerified Boolean @default(false)
   image String?
   profilePhoto Bytes?
+  deletedAt DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   roles String[] @default(["STUDENT"])
   sessions Session[]
+  impersonationSessions Session[] @relation("Impersonator")
   accounts Account[]
   courses Course[]
   enrollments Enrollment[]
   application InstructorApplication?
+  checkouts CourseCheckout[]
+  contentBankEntries ContentBankEntry[]
   @@map("user")
 }
 model Session {
@@ -32,7 +36,10 @@ model Session {
   userAgent String?
   userId String
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  impersonatedBy String?
+  impersonator User? @relation("Impersonator", fields: [impersonatedBy], references: [id], onDelete: Cascade)
   @@index([userId])
+  @@index([impersonatedBy])
   @@map("session")
 }
 model Account {
@@ -69,7 +76,7 @@ model Course {
   slug String @unique
   learnPressKey String? @unique
   ownerId String
-  owner User @relation(fields: [ownerId], references: [id])
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   status String @default("DRAFT")
   publishedRevisionId String? @unique
   publishedRevision CourseRevision? @relation("Published", fields: [publishedRevisionId], references: [id])
@@ -112,9 +119,10 @@ model CourseRevision {
 model CourseCheckout {
   id String @id @default(cuid())
   userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   courseId String
   revisionId String
-  revision CourseRevision @relation(fields: [revisionId], references: [id])
+  revision CourseRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
   amountCents Int
   provider String
   status String @default("PENDING")
@@ -128,9 +136,9 @@ model CourseCheckout {
 model Enrollment {
   id String @id @default(cuid())
   userId String
-  user User @relation(fields: [userId], references: [id])
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   courseId String
-  course Course @relation(fields: [courseId], references: [id])
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
   status String @default("ACTIVE")
   expiresAt DateTime?
   createdAt DateTime @default(now())
@@ -141,9 +149,9 @@ model Enrollment {
 model EnrollmentRun {
   id String @id @default(cuid())
   enrollmentId String
-  enrollment Enrollment @relation(fields: [enrollmentId], references: [id])
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
   revisionId String
-  revision CourseRevision @relation(fields: [revisionId], references: [id])
+  revision CourseRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
   number Int
   status String @default("IN_PROGRESS")
   completedAt DateTime?
@@ -156,7 +164,7 @@ model EnrollmentRun {
 model LessonProgress {
   id String @id @default(cuid())
   runId String
-  run EnrollmentRun @relation(fields: [runId], references: [id])
+  run EnrollmentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
   itemId String
   completedAt DateTime @default(now())
   @@unique([runId, itemId])
@@ -164,7 +172,7 @@ model LessonProgress {
 model QuizAttempt {
   id String @id @default(cuid())
   runId String
-  run EnrollmentRun @relation(fields: [runId], references: [id])
+  run EnrollmentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
   itemId String
   number Int
   startedAt DateTime @default(now())
@@ -178,7 +186,7 @@ model QuizAttempt {
 model InstructorApplication {
   id String @id @default(cuid())
   userId String @unique
-  user User @relation(fields: [userId], references: [id])
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   biography String
   expertise String
   status String @default("PENDING")
@@ -200,6 +208,7 @@ model AuditLog {
 model ContentBankEntry {
   id String @id @default(cuid())
   ownerId String
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   title String
   type String
   content Json

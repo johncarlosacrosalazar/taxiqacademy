@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getUser } from "@/server/access";
+import { getIdentity } from "@/server/access";
 import { Brand } from "@/components/ui";
 import { SignOut } from "@/components/actions";
+import { SwitchAccount } from "@/components/admin-actions";
 import "./globals.css";
 export const metadata: Metadata = {
   icons: { icon: "/tax-iq-academy-logo.png" },
@@ -19,7 +20,8 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const user = await getUser();
+  const identity = await getIdentity();
+  const user = identity?.user;
   return (
     <html lang="en">
       <body>
@@ -67,6 +69,12 @@ export default async function RootLayout({
             </div>
           </div>
         </header>
+        {identity?.impersonating && (
+          <aside className="impersonation-banner" aria-label="Account testing session">
+            <span>Logged in as <strong>{identity.user.email}</strong></span>
+            <SwitchAccount />
+          </aside>
+        )}
         <main id="main">{children}</main>
         <footer>
           <Brand />

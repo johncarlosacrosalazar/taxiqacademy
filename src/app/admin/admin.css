@@ -340,6 +340,49 @@
   font-size: 10px;
   color: var(--muted);
 }
+.admin-user-search {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.admin-user-search-field {
+  position: relative;
+  flex: 1 1 12rem;
+  min-width: 0;
+  max-width: 25rem;
+}
+.admin-user-search-field > svg {
+  position: absolute;
+  inset-inline-start: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.admin-user-search-field > input {
+  min-height: 42px;
+  padding: 8px 12px 8px 36px;
+  font-size: 16px;
+  font-weight: 400;
+}
+.admin-user-search-field > input::placeholder {
+  color: var(--muted);
+}
+.admin-user-search-submit {
+  min-height: 42px;
+  padding: 7px 15px;
+}
+.admin-user-search-clear {
+  padding: 8px 4px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .admin-content .table-wrap {
   border-radius: 12px;
 }
@@ -395,6 +438,73 @@
 }
 .admin-verification.is-verified {
   color: #58804c;
+}
+.admin-user-actions-cell {
+  width: 1%;
+  text-align: right;
+}
+.admin-user-actions-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.admin-user-actions-popover {
+  width: 190px;
+  max-width: calc(100vw - 24px);
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 8px 24px rgb(20 36 64 / 16%);
+}
+@supports (position-area: bottom span-left) {
+  .admin-user-actions-popover {
+    inset: auto;
+    margin: 5px 0;
+    position-area: bottom span-left;
+    position-try-fallbacks: flip-block;
+    justify-self: end;
+  }
+}
+.admin-user-action-item {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.admin-user-actions-trigger:hover,
+.admin-user-action-item:hover,
+.admin-user-action-item:focus-visible {
+  background: var(--surface);
+}
+.admin-user-action-danger {
+  color: #a32121;
+}
+.admin-user-action-item:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.admin-user-actions-popover .error {
+  margin: 5px 10px;
+  font-size: 12px;
 }
 @media (max-width: 1200px) {
   .admin-shell {
