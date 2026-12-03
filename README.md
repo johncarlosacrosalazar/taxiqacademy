@@ -69,7 +69,7 @@ Course details support language, up to 12 tags, a featured badge, and up to 20 F
 
 To award a certificate, open **Course details** in the course editor, enable
 **Award a completion certificate**, and enter the issuer and applicable CE
-fields. For a custom layout, upload a PNG or JPEG up to 400 KB and position
+fields. For a custom layout, upload a PNG, JPEG, or WebP up to 400 KB and position
 the learner name and completion date using the preview. Include fixed text
 and applicable CE details in the artwork. Save, submit, and publish the revision. Students who pass that
 revision can open **My certificates** under **My learning** and choose

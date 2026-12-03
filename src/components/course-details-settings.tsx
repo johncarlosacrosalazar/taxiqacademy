@@ -229,16 +229,16 @@ export function CourseDetailsSettings({
             Certificate background
             <input
               type="file"
-              accept="image/png,image/jpeg"
+              accept="image/png,image/jpeg,image/webp"
               onChange={(event) => {
                 const file = event.currentTarget.files?.[0];
                 event.currentTarget.value = "";
                 if (!file) return;
                 if (
-                  !["image/png", "image/jpeg"].includes(file.type) ||
+                  !["image/png", "image/jpeg", "image/webp"].includes(file.type) ||
                   file.size > certificateBackgroundMaxBytes
                 ) {
-                  setBackgroundError("Choose a PNG or JPEG up to 400 KB.");
+                  setBackgroundError("Choose a PNG, JPEG, or WebP up to 400 KB.");
                   return;
                 }
                 setBackgroundError("");
@@ -268,7 +268,7 @@ export function CourseDetailsSettings({
               }}
             />
             <small>
-              PNG or JPEG up to 400 KB. Include fixed text and CE details in the
+              PNG, JPEG, or WebP up to 400 KB. Include fixed text and CE details in the
               artwork. Leave space for the learner name and completion date.
             </small>
           </label>

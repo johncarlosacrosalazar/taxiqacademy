@@ -11,8 +11,16 @@ const certificateBackground = z.object({
     .string()
     .max(Math.ceil(certificateBackgroundMaxBytes / 3) * 4 + 23)
     .regex(
-      /^data:image\/(?:png;base64,iVBORw0KGgo|jpeg;base64,\/9j\/)[A-Za-z0-9+/]*={0,2}$/,
-    ),
+      /^data:image\/(?:png;base64,iVBORw0KGgo|jpeg;base64,\/9j\/|webp;base64,[A-Za-z0-9+/]{16})[A-Za-z0-9+/]*={0,2}$/,
+    )
+    .refine((image) => {
+      const prefix = "data:image/webp;base64,";
+      if (!image.startsWith(prefix)) return true;
+      const header = image.slice(prefix.length, prefix.length + 16);
+      if (!/^[A-Za-z0-9+/]{16}$/.test(header)) return false;
+      const decoded = atob(header);
+      return decoded.startsWith("RIFF") && decoded.slice(8) === "WEBP";
+    }, "Invalid WebP certificate background."),
   name: certificatePosition,
   date: certificatePosition,
 });
