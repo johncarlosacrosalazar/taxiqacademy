@@ -17,7 +17,7 @@ export function SwitchAccount({
       <button
         type="button"
         className={
-          userId ? "admin-user-action-item" : "outline-button small-button"
+          userId ? "admin-row-action-item" : "outline-button small-button"
         }
         disabled={busy}
         onClick={async () => {
@@ -66,26 +66,37 @@ export function SwitchAccount({
 export function RevokeEnrollment({ id }: { id: string }) {
   const router = useRouter();
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   return (
     <>
       <button
-        className="outline-button danger-button"
+        type="button"
+        className="admin-row-action-item admin-row-action-danger"
+        disabled={busy}
         onClick={async () => {
           const reason = window.prompt(
             "Why is this enrollment being revoked? Learning history will be preserved.",
           );
           if (!reason) return;
+          setError("");
+          setBusy(true);
           try {
             await api(`enrollments/${id}/revoke`, { reason });
             router.refresh();
           } catch (e) {
             setError((e as Error).message);
+          } finally {
+            setBusy(false);
           }
         }}
       >
-        Revoke access
+        {busy ? "Revoking…" : "Revoke access"}
       </button>
-      {error && <p className="error">{error}</p>}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
     </>
   );
 }

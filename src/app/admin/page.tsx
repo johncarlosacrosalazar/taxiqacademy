@@ -61,6 +61,8 @@ export default async function Admin({
       account?: string;
       activityPage?: string;
       userSearch?: string;
+      userRole?: string;
+      userStatus?: string;
     } & ProgressFilters
   >;
 }) {
@@ -70,6 +72,8 @@ export default async function Admin({
     account,
     activityPage,
     userSearch,
+    userRole,
+    userStatus,
     ...progressFilters
   } = await searchParams;
   const tab =
@@ -80,6 +84,17 @@ export default async function Admin({
   const userQuery =
     tab === "users" && typeof userSearch === "string"
       ? userSearch.trim().slice(0, 254)
+      : "";
+  const role =
+    tab === "users" &&
+    (userRole === "STUDENT" ||
+      userRole === "INSTRUCTOR" ||
+      userRole === "ADMIN")
+      ? userRole
+      : "";
+  const status =
+    tab === "users" && (userStatus === "active" || userStatus === "deleted")
+      ? userStatus
       : "";
   const accountFilter =
     tab === "activity" && typeof account === "string"
@@ -117,14 +132,21 @@ export default async function Admin({
     supportCourses,
   ] = await Promise.all([
     db.user.findMany({
-      where: userQuery
-        ? {
-            OR: [
+      where: {
+        OR: userQuery
+          ? [
               { email: { contains: userQuery, mode: "insensitive" } },
               { name: { contains: userQuery, mode: "insensitive" } },
-            ],
-          }
-        : undefined,
+            ]
+          : undefined,
+        roles: role ? { has: role } : undefined,
+        deletedAt:
+          status === "active"
+            ? null
+            : status === "deleted"
+              ? { not: null }
+              : undefined,
+      },
       orderBy: { createdAt: "desc" },
       take: 200,
       select: {
@@ -292,7 +314,7 @@ export default async function Admin({
                 <small>Manage access, enrollments, and instructor roles</small>
               </span>
               <span className="admin-support-action">
-                Open tools <ChevronRight size={16} aria-hidden="true" />
+                Manage <ChevronRight size={15} aria-hidden="true" />
               </span>
             </summary>
             <AdminManagement
@@ -439,7 +461,7 @@ export default async function Admin({
           ))}
         {tab === "users" && (
           <>
-            <AdminUserSearch query={userQuery} />
+            <AdminUserSearch query={userQuery} role={role} status={status} />
             <div className="table-wrap">
               <table>
                 <thead>
@@ -448,7 +470,7 @@ export default async function Admin({
                     <th>Email</th>
                     <th>Roles</th>
                     <th>Email verified</th>
-                    <th className="admin-user-actions-cell">Actions</th>
+                    <th className="admin-row-actions-cell">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -486,10 +508,10 @@ export default async function Admin({
                           {u.emailVerified ? "Verified" : "Pending"}
                         </span>
                       </td>
-                      <td className="admin-user-actions-cell">
+                      <td className="admin-row-actions-cell">
                         <button
                           type="button"
-                          className="admin-user-actions-trigger"
+                          className="admin-row-actions-trigger"
                           popoverTarget={`user-actions-${u.id}`}
                           aria-label={`Actions for ${u.email}`}
                         >
@@ -499,11 +521,11 @@ export default async function Admin({
                           key={String(Boolean(u.deletedAt))}
                           id={`user-actions-${u.id}`}
                           popover="auto"
-                          className="admin-user-actions-popover"
+                          className="admin-row-actions-popover"
                         >
                           <Link
                             href={`/admin?tab=progress&userId=${u.id}`}
-                            className="admin-user-action-item"
+                            className="admin-row-action-item"
                           >
                             View progress
                           </Link>
@@ -515,13 +537,13 @@ export default async function Admin({
                               <>
                                 <ActionButton
                                   path={`users/${u.id}/restore`}
-                                  className="admin-user-action-item"
+                                  className="admin-row-action-item"
                                 >
                                   Restore account
                                 </ActionButton>
                                 <ActionButton
                                   path={`users/${u.id}/delete-permanently`}
-                                  className="admin-user-action-item admin-user-action-danger"
+                                  className="admin-row-action-item admin-row-action-danger"
                                   confirmMessage={`Permanently delete ${u.email}? This erases their account data and any courses they own, including other learners’ enrollment and progress in those courses. This cannot be undone.`}
                                 >
                                   Delete permanently
@@ -530,7 +552,7 @@ export default async function Admin({
                             ) : (
                               <ActionButton
                                 path={`users/${u.id}/soft-delete`}
-                                className="admin-user-action-item admin-user-action-danger"
+                                className="admin-row-action-item admin-row-action-danger"
                                 confirmMessage={`Delete ${u.email}? This signs them out and blocks sign-in. Their data is kept, and an admin can restore the account.`}
                               >
                                 Delete
@@ -547,39 +569,91 @@ export default async function Admin({
         )}
         {tab === "enrollments" && (
           <div className="table-wrap">
-            <table>
+            <table className="admin-enrollment-table">
               <thead>
                 <tr>
                   <th>Student</th>
                   <th>Course</th>
                   <th>Access</th>
                   <th>Outcome</th>
-                  <th>Actions</th>
+                  <th className="admin-row-actions-cell">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {enrollments.map((e) => (
-                  <tr key={e.id}>
-                    <td>
-                      <strong>{e.user.name}</strong>
-                      <small>{e.user.email}</small>
-                    </td>
-                    <td>{e.runs[0]?.revision.title}</td>
-                    <td>{e.status}</td>
-                    <td>{e.runs[0]?.status.replaceAll("_", " ")}</td>
-                    <td>
-                      {e.runs[0] && (
-                        <Link
-                          className="text-link"
-                          href={`/admin?tab=progress&run=${e.runs[0].id}`}
-                        >
-                          Progress & grade ↗
-                        </Link>
-                      )}
-                      {e.status === "ACTIVE" && <RevokeEnrollment id={e.id} />}
-                    </td>
+                {enrollments.length === 0 && (
+                  <tr>
+                    <td colSpan={5}>No enrollments yet.</td>
                   </tr>
-                ))}
+                )}
+                {enrollments.map((enrollment) => {
+                  const run = enrollment.runs[0];
+                  const menuId = `enrollment-actions-${enrollment.id}`;
+                  const canRevoke = enrollment.status === "ACTIVE";
+                  return (
+                    <tr key={enrollment.id}>
+                      <td>
+                        <strong>{enrollment.user.name}</strong>
+                        <small>{enrollment.user.email}</small>
+                      </td>
+                      <td className="admin-enrollment-course">
+                        {run?.revision.title ?? "—"}
+                      </td>
+                      <td>
+                        <span
+                          className="admin-enrollment-status"
+                          data-status={enrollment.status}
+                        >
+                          {enrollment.status.toLowerCase().replaceAll("_", " ")}
+                        </span>
+                      </td>
+                      <td>
+                        {run ? (
+                          <span
+                            className="admin-enrollment-status"
+                            data-status={run.status}
+                          >
+                            {run.status.toLowerCase().replaceAll("_", " ")}
+                          </span>
+                        ) : (
+                          <span className="muted">No run</span>
+                        )}
+                      </td>
+                      <td className="admin-row-actions-cell">
+                        {(run || canRevoke) && (
+                          <>
+                            <button
+                              type="button"
+                              className="admin-row-actions-trigger"
+                              popoverTarget={menuId}
+                              aria-label={`Enrollment actions for ${enrollment.user.name}${run ? ` in ${run.revision.title}` : ""}`}
+                            >
+                              Actions{" "}
+                              <ChevronDown size={14} aria-hidden="true" />
+                            </button>
+                            <div
+                              key={enrollment.status}
+                              id={menuId}
+                              popover="auto"
+                              className="admin-row-actions-popover"
+                            >
+                              {run && (
+                                <Link
+                                  className="admin-row-action-item"
+                                  href={`/admin?tab=progress&run=${run.id}`}
+                                >
+                                  Progress &amp; grade
+                                </Link>
+                              )}
+                              {canRevoke && (
+                                <RevokeEnrollment id={enrollment.id} />
+                              )}
+                            </div>
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

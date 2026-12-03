@@ -257,13 +257,13 @@
   border: 1px solid var(--line);
   background: #fff;
   border-radius: 12px;
-  margin-bottom: 28px;
+  margin-bottom: 22px;
 }
 .admin-support summary {
   display: flex;
   align-items: center;
   gap: 13px;
-  padding: 18px 20px;
+  padding: 12px 14px;
   cursor: pointer;
   list-style: none;
 }
@@ -294,9 +294,17 @@
   align-items: center;
   gap: 8px;
   margin-left: auto;
-  font-size: 10px;
-  color: var(--muted);
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink);
   white-space: nowrap;
+}
+.admin-support summary:hover .admin-support-action,
+.admin-support[open] .admin-support-action {
+  background: var(--surface);
 }
 .admin-support[open] .admin-support-action svg {
   transform: rotate(90deg);
@@ -342,46 +350,114 @@
 }
 .admin-user-search {
   display: flex;
-  align-items: center;
+  align-items: end;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 12px 16px;
   margin-bottom: 16px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
 }
 .admin-user-search-field {
-  position: relative;
-  flex: 1 1 12rem;
+  display: grid;
+  gap: 7px;
+  flex: 1 1 15rem;
   min-width: 0;
-  max-width: 25rem;
 }
-.admin-user-search-field > svg {
+.admin-user-search-control {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 0 4px 0 12px;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--muted);
+}
+.admin-user-search-control > svg {
+  flex: none;
+}
+.admin-user-search-control > input {
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  font-size: 16px;
+}
+.admin-user-search-control > input:focus {
+  outline: none;
+}
+.admin-user-search-control:focus-within {
+  outline: 2px solid var(--border-strong);
+  outline-offset: 1px;
+}
+.admin-user-search-control > input::placeholder {
+  color: var(--muted);
+}
+.admin-user-search-control > button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.admin-user-search-control > button:hover {
+  background: var(--ink);
+  color: #fff;
+}
+.admin-user-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  flex: 0 1 20rem;
+  gap: 10px;
+  min-width: 0;
+}
+.admin-user-select {
+  position: relative;
+}
+.admin-user-select > svg {
   position: absolute;
-  inset-inline-start: 12px;
+  inset-inline-end: 11px;
   top: 50%;
   transform: translateY(-50%);
   color: var(--muted);
   pointer-events: none;
 }
-.admin-user-search-field > input {
-  min-height: 42px;
-  padding: 8px 12px 8px 36px;
-  font-size: 16px;
-  font-weight: 400;
-}
-.admin-user-search-field > input::placeholder {
-  color: var(--muted);
-}
-.admin-user-search-submit {
-  min-height: 42px;
-  padding: 7px 15px;
+.admin-user-select > select {
+  appearance: none;
+  min-height: 44px;
+  padding: 8px 30px 8px 11px;
+  font-size: 13px;
+  font-weight: 500;
 }
 .admin-user-search-clear {
-  padding: 8px 4px;
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
   border: 0;
+  border-radius: 7px;
   background: none;
   color: var(--muted);
   font-size: 12px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+}
+.admin-user-search-clear:hover {
+  background: #fff;
+  color: var(--ink);
+}
+@media (max-width: 540px) {
+  .admin-user-filters {
+    flex-basis: 100%;
+  }
 }
 .admin-content .table-wrap {
   border-radius: 12px;
@@ -408,6 +484,50 @@
 }
 .admin-content tbody tr:hover {
   background: var(--bg);
+}
+.admin-content .admin-enrollment-table td {
+  padding-block: 13px;
+}
+.admin-enrollment-table td > small {
+  display: block;
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+}
+.admin-enrollment-course {
+  min-width: 11rem;
+  font-weight: 500;
+}
+.admin-enrollment-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+.admin-enrollment-status::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.admin-enrollment-status:is([data-status="ACTIVE"], [data-status="PASSED"]) {
+  background: #e8f3eb;
+  color: #24583a;
+}
+.admin-enrollment-status[data-status="IN_PROGRESS"] {
+  background: #edf1fa;
+  color: #304c80;
+}
+.admin-enrollment-status:is([data-status="REVOKED"], [data-status="FAILED"]) {
+  background: #fbeeee;
+  color: #942626;
 }
 .admin-role-list {
   display: flex;
@@ -439,11 +559,11 @@
 .admin-verification.is-verified {
   color: #58804c;
 }
-.admin-user-actions-cell {
+.admin-row-actions-cell {
   width: 1%;
   text-align: right;
 }
-.admin-user-actions-trigger {
+.admin-row-actions-trigger {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -457,7 +577,7 @@
   font-weight: 600;
   cursor: pointer;
 }
-.admin-user-actions-popover {
+.admin-row-actions-popover {
   width: 190px;
   max-width: calc(100vw - 24px);
   padding: 5px;
@@ -468,7 +588,7 @@
   box-shadow: 0 8px 24px rgb(20 36 64 / 16%);
 }
 @supports (position-area: bottom span-left) {
-  .admin-user-actions-popover {
+  .admin-row-actions-popover {
     inset: auto;
     margin: 5px 0;
     position-area: bottom span-left;
@@ -476,7 +596,7 @@
     justify-self: end;
   }
 }
-.admin-user-action-item {
+.admin-row-action-item {
   display: block;
   width: 100%;
   padding: 8px 10px;
@@ -490,19 +610,19 @@
   text-decoration: none;
   cursor: pointer;
 }
-.admin-user-actions-trigger:hover,
-.admin-user-action-item:hover,
-.admin-user-action-item:focus-visible {
+.admin-row-actions-trigger:hover,
+.admin-row-action-item:hover,
+.admin-row-action-item:focus-visible {
   background: var(--surface);
 }
-.admin-user-action-danger {
+.admin-row-action-danger {
   color: #a32121;
 }
-.admin-user-action-item:disabled {
+.admin-row-action-item:disabled {
   opacity: 0.55;
   cursor: wait;
 }
-.admin-user-actions-popover .error {
+.admin-row-actions-popover .error {
   margin: 5px 10px;
   font-size: 12px;
 }
