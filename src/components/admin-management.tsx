@@ -24,6 +24,9 @@ export function AdminManagement({
         learner.enrollments.some((enrollment) => enrollment.courseId === courseId),
       )
     : learners;
+  const availableLearners = roleAction
+    ? visibleLearners
+    : visibleLearners.filter((learner) => !emails.includes(learner.email));
   const visibleCourses = filterEnrollments && selectedLearners.length
     ? courses.filter((course) =>
         selectedLearners.every((learner) =>
@@ -85,29 +88,45 @@ export function AdminManagement({
         }}
       >
         <div className="form-grid">
-          <label>
-            Student email
+          <div className="admin-learner-field">
+            <label htmlFor="support-learner-email">Student email</label>
             <select
-              name="email"
-              multiple={!roleAction}
-              size={roleAction ? undefined : 5}
-              value={roleAction ? (emails[0] ?? "") : emails}
-              onChange={(event) =>
-                setEmails(Array.from(event.currentTarget.selectedOptions, (option) => option.value).filter(Boolean))
-              }
-              disabled={busy}
-              required
+              id="support-learner-email"
+              value={roleAction ? (emails[0] ?? "") : ""}
+              onChange={(event) => {
+                const email = event.currentTarget.value;
+                setEmails((selected) =>
+                  roleAction ? (email ? [email] : []) : [...selected, email],
+                );
+              }}
+              disabled={busy || !availableLearners.length}
             >
-              {roleAction && <option value="">Select a learner</option>}
-              {visibleLearners.map((learner) => (
+              <option value="" disabled={!roleAction}>
+                {roleAction ? "Select a learner" : "Add a learner"}
+              </option>
+              {availableLearners.map((learner) => (
                 <option value={learner.email} key={learner.email}>{learner.email}</option>
               ))}
             </select>
-            {!visibleLearners.length && <small>No learners enrolled in this course.</small>}
-            {!roleAction && visibleLearners.length > 0 && (
-              <small>Hold Ctrl or Command to select multiple learners. {emails.length} selected.</small>
+            {!roleAction && emails.length > 0 && (
+              <ul className="admin-learner-tags" aria-label="Selected learners">
+                {emails.map((email) => (
+                  <li key={email}>
+                    <button
+                      type="button"
+                      className="tag"
+                      aria-label={`Remove ${email}`}
+                      disabled={busy}
+                      onClick={() => setEmails((selected) => selected.filter((value) => value !== email))}
+                    >
+                      {email} <span aria-hidden="true">×</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
             )}
-          </label>
+            {!visibleLearners.length && <small>No learners enrolled in this course.</small>}
+          </div>
           <label>
             Action
             <select
