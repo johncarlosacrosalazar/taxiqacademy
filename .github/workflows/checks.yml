@@ -1,0 +1,50 @@
+name: Application checks
+on:
+  push:
+  pull_request:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: theacademy
+          POSTGRES_USER: academy
+          POSTGRES_PASSWORD: ci-local-only-password
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U academy -d theacademy"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://academy:ci-local-only-password@localhost:55432/theacademy
+      BETTER_AUTH_URL: http://localhost:3000
+      BETTER_AUTH_SECRET: ci-only-temporary-auth-secret-not-for-deployment
+      MAIL_MODE: local
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run db:generate
+      - run: npm run db:migrate
+      - run: npm run db:seed
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: HTTP and database integration checks
+        run: |
+          npm run dev > /tmp/theacademy-dev.log 2>&1 &
+          APP_PID=$!
+          trap 'kill "$APP_PID"' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://localhost:3000/api/v1/courses > /dev/null; then break; fi
+            sleep 2
+          done
+          npm run test:integration

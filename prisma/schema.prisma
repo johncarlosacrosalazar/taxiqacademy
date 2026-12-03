@@ -1,0 +1,208 @@
+generator client {
+  provider = "prisma-client"
+  output = "../src/generated/prisma"
+}
+datasource db {
+  provider = "postgresql"
+}
+model User {
+  id String @id
+  name String
+  email String @unique
+  emailVerified Boolean @default(false)
+  image String?
+  profilePhoto Bytes?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  roles String[] @default(["STUDENT"])
+  sessions Session[]
+  accounts Account[]
+  courses Course[]
+  enrollments Enrollment[]
+  application InstructorApplication?
+  @@map("user")
+}
+model Session {
+  id String @id
+  expiresAt DateTime
+  token String @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId])
+  @@map("session")
+}
+model Account {
+  id String @id
+  accountId String
+  providerId String
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken String?
+  refreshToken String?
+  idToken String?
+  accessTokenExpiresAt DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope String?
+  password String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([userId])
+  @@unique([providerId, accountId])
+  @@map("account")
+}
+model Verification {
+  id String @id
+  identifier String
+  value String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([identifier])
+  @@map("verification")
+}
+model Course {
+  id String @id @default(cuid())
+  slug String @unique
+  learnPressKey String? @unique
+  ownerId String
+  owner User @relation(fields: [ownerId], references: [id])
+  status String @default("DRAFT")
+  publishedRevisionId String? @unique
+  publishedRevision CourseRevision? @relation("Published", fields: [publishedRevisionId], references: [id])
+  revisions CourseRevision[] @relation("Revisions")
+  enrollments Enrollment[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([ownerId, status])
+}
+model CourseRevision {
+  id String @id @default(cuid())
+  courseId String
+  course Course @relation("Revisions", fields: [courseId], references: [id], onDelete: Cascade)
+  publishedFor Course? @relation("Published")
+  version Int
+  state String @default("DRAFT")
+  title String
+  summary String
+  description String
+  category String
+  level String @default("Beginner")
+  color String @default("sage")
+  duration String @default("Self-paced")
+  requirements String @default("")
+  audience String @default("")
+  outcomes String[]
+  curriculum Json
+  accessDays Int?
+  capacity Int?
+  retakeLimit Int @default(0)
+  evaluation String @default("ALL_REQUIRED")
+  passPercent Int @default(70)
+  settings Json @default("{}")
+  createdAt DateTime @default(now())
+  runs EnrollmentRun[]
+  checkouts CourseCheckout[]
+  @@unique([courseId, version])
+  @@index([category, state])
+}
+model CourseCheckout {
+  id String @id @default(cuid())
+  userId String
+  courseId String
+  revisionId String
+  revision CourseRevision @relation(fields: [revisionId], references: [id])
+  amountCents Int
+  provider String
+  status String @default("PENDING")
+  stripeSessionId String? @unique
+  runId String?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  @@index([courseId, status, expiresAt])
+  @@index([userId, courseId, status])
+}
+model Enrollment {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id])
+  courseId String
+  course Course @relation(fields: [courseId], references: [id])
+  status String @default("ACTIVE")
+  expiresAt DateTime?
+  createdAt DateTime @default(now())
+  runs EnrollmentRun[]
+  @@unique([userId, courseId])
+  @@index([courseId, status])
+}
+model EnrollmentRun {
+  id String @id @default(cuid())
+  enrollmentId String
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id])
+  revisionId String
+  revision CourseRevision @relation(fields: [revisionId], references: [id])
+  number Int
+  status String @default("IN_PROGRESS")
+  completedAt DateTime?
+  certificateRecipient String?
+  createdAt DateTime @default(now())
+  progress LessonProgress[]
+  attempts QuizAttempt[]
+  @@unique([enrollmentId, number])
+}
+model LessonProgress {
+  id String @id @default(cuid())
+  runId String
+  run EnrollmentRun @relation(fields: [runId], references: [id])
+  itemId String
+  completedAt DateTime @default(now())
+  @@unique([runId, itemId])
+}
+model QuizAttempt {
+  id String @id @default(cuid())
+  runId String
+  run EnrollmentRun @relation(fields: [runId], references: [id])
+  itemId String
+  number Int
+  startedAt DateTime @default(now())
+  expiresAt DateTime?
+  submittedAt DateTime?
+  answers Json @default("{}")
+  score Float?
+  passed Boolean @default(false)
+  @@unique([runId, itemId, number])
+}
+model InstructorApplication {
+  id String @id @default(cuid())
+  userId String @unique
+  user User @relation(fields: [userId], references: [id])
+  biography String
+  expertise String
+  status String @default("PENDING")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+model AuditLog {
+  id String @id @default(cuid())
+  actorId String
+  subjectId String?
+  action String
+  targetId String
+  detail String?
+  createdAt DateTime @default(now())
+  @@index([targetId, createdAt])
+  @@index([actorId, createdAt])
+  @@index([subjectId, createdAt])
+}
+model ContentBankEntry {
+  id String @id @default(cuid())
+  ownerId String
+  title String
+  type String
+  content Json
+  createdAt DateTime @default(now())
+  @@index([ownerId, createdAt])
+}

@@ -1,0 +1,520 @@
+.course-editor-page {
+  max-width: 1320px;
+  padding-top: 38px;
+}
+.course-editor-page .page-heading {
+  margin: 24px 0;
+}
+.course-editor-page .page-heading h1 {
+  font-size: clamp(28px, 3vw, 39px);
+  letter-spacing: -1.4px;
+}
+.course-editor-page .page-heading .eyebrow {
+  margin-bottom: 10px;
+  font-size: 10px;
+}
+.course-editor-page > .notice {
+  font-size: 12px;
+  margin-bottom: 16px;
+  padding: 14px 20px;
+}
+.course-editor-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  background: #fffdf7f5;
+  backdrop-filter: blur(12px);
+  border-block: 1px solid var(--line);
+  padding: 14px 0;
+  margin-bottom: 24px;
+}
+.course-editor-topbar .row {
+  gap: 10px;
+}
+.editor-save-state {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.editor-save-state > span {
+  height: 7px;
+  width: 7px;
+  border-radius: 50%;
+  background: #70926b;
+}
+.editor-save-state > .is-dirty {
+  background: #bb8a32;
+}
+.course-editor-layout {
+  display: grid;
+  grid-template-columns: 245px minmax(0, 1fr);
+  gap: 30px;
+  align-items: start;
+}
+.course-editor-sidebar {
+  position: sticky;
+  top: 94px;
+}
+.course-editor-sidebar > .eyebrow {
+  font-size: 10px;
+  padding-left: 13px;
+  color: var(--muted);
+  margin: 0 0 14px;
+}
+.course-editor-sidebar nav {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.course-editor-sidebar nav button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 13px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: var(--ink);
+  background: transparent;
+  cursor: pointer;
+}
+.course-editor-sidebar nav button:hover {
+  background: var(--surface);
+}
+.course-editor-sidebar nav button[aria-current] {
+  background: var(--ink);
+  color: #fff;
+  box-shadow: 0 3px 9px #021d4410;
+}
+.course-editor-sidebar nav button > svg {
+  flex-shrink: 0;
+  opacity: 0.8;
+}
+.course-editor-sidebar nav button span {
+  flex: 1;
+}
+.course-editor-sidebar nav strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+}
+.course-editor-sidebar nav small {
+  display: block;
+  font-size: 10px;
+  margin-top: 4px;
+  opacity: 0.7;
+}
+.course-editor-sidebar nav em {
+  font-style: normal;
+  font-size: 10px;
+  background: #ffffff22;
+  padding: 3px 7px;
+  border-radius: 5px;
+}
+.editor-checklist {
+  padding: 24px 13px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 22px;
+}
+.editor-checklist h3 {
+  font-size: 13px;
+  margin: 0 0 17px;
+  letter-spacing: 0;
+}
+.editor-checklist p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--muted);
+  margin: 12px 0;
+}
+.editor-checklist small {
+  display: block;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.7;
+  margin-top: 20px;
+}
+.editor-course-snapshot {
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 19px;
+  overflow-wrap: anywhere;
+}
+.editor-course-snapshot h3 {
+  font-size: 16px;
+  line-height: 1.5;
+  margin: 14px 0;
+  letter-spacing: -0.3px;
+}
+.editor-course-snapshot p {
+  font-size: 11px;
+  margin-bottom: 9px;
+}
+.editor-course-snapshot small {
+  font-size: 10px;
+  color: var(--muted);
+}
+.course-editor-content {
+  min-width: 0;
+}
+.course-editor .panel {
+  padding: 30px;
+  border-radius: 14px;
+  margin-bottom: 20px;
+  box-shadow: 0 4px 24px #021d440b;
+}
+.course-editor [hidden] {
+  display: none !important;
+}
+.editor-section-heading {
+  display: flex;
+  gap: 15px;
+  padding-bottom: 25px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 25px;
+  align-items: flex-start;
+}
+.editor-section-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background: var(--surface);
+  flex-shrink: 0;
+}
+.editor-section-heading .eyebrow {
+  font-size: 9px;
+  color: var(--muted);
+  margin: 0 0 6px;
+}
+.editor-section-heading h2 {
+  font-size: 25px;
+  letter-spacing: -0.8px;
+  margin: 0 0 8px;
+}
+.editor-section-heading p:last-child {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0;
+  line-height: 1.6;
+}
+.course-editor label {
+  font-size: 12px;
+}
+.course-editor label small {
+  font-size: 10px;
+  color: var(--muted);
+  font-weight: 400;
+  line-height: 1.6;
+}
+.course-editor input,
+.course-editor select,
+.course-editor textarea {
+  font-size: 12px;
+  padding: 12px 13px;
+  border-radius: 7px;
+}
+.course-editor textarea {
+  min-height: 100px;
+  resize: vertical;
+  line-height: 1.7;
+}
+.course-editor .form-grid {
+  gap: 22px 20px;
+}
+.course-editor .editor-toggle {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  margin: 24px 0;
+}
+.editor-toggle > span {
+  flex: 1;
+}
+.editor-toggle strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+}
+.editor-toggle small {
+  display: block;
+  margin-top: 6px;
+}
+.course-editor .editor-toggle input {
+  width: 19px;
+  height: 19px;
+  margin: 0;
+  accent-color: var(--ink);
+  cursor: pointer;
+}
+.editor-hint {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 17px;
+  border-radius: 9px;
+  background: var(--surface);
+  margin-top: 25px;
+}
+.editor-hint svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+.editor-hint p {
+  font-size: 11px;
+  line-height: 1.8;
+  margin: 0;
+}
+.course-editor .editor-item {
+  padding: 0;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+.course-editor .editor-item summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px;
+  margin: 0;
+  list-style: none;
+  cursor: pointer;
+}
+.course-editor .editor-item summary::-webkit-details-marker {
+  display: none;
+}
+.course-editor .editor-item details[open] > summary {
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 20px;
+}
+.course-editor .editor-item details[open] > summary > svg:last-child {
+  transform: rotate(180deg);
+}
+.editor-activity-icon {
+  display: grid;
+  place-items: center;
+  width: 35px;
+  height: 35px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+.editor-activity-title {
+  flex: 1;
+  min-width: 0;
+}
+.editor-activity-title strong {
+  display: block;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.editor-activity-title small {
+  display: block;
+  font-size: 10px;
+  color: var(--muted);
+  margin-top: 6px;
+  font-weight: 400;
+}
+.editor-activity-required {
+  font-size: 9px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.course-editor .editor-item details > :not(summary) {
+  margin-left: 20px;
+  margin-right: 20px;
+}
+.course-editor .editor-item details > :last-child {
+  margin-bottom: 20px;
+}
+.course-editor .editor-item .row {
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.course-editor .editor-item .text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+}
+.course-editor .editor-question {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  padding: 20px;
+  margin-top: 20px;
+  margin-bottom: 20px;
+}
+.course-editor .editor-toolbar {
+  position: static;
+  margin-top: 16px;
+  padding: 18px 22px;
+  border-radius: 12px;
+  box-shadow: none;
+}
+.course-editor .editor-toolbar .small {
+  font-size: 11px;
+}
+.course-editor .small-button {
+  min-height: 40px;
+}
+.editor-error {
+  padding: 16px;
+  border: 1px solid #e8c5bc;
+  border-radius: 9px;
+  margin-bottom: 20px;
+  font-size: 13px;
+  background: #fff6f2;
+}
+.editor-faq-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin: 30px 0 20px;
+}
+.editor-faq-heading h3 {
+  font-size: 18px;
+  margin-bottom: 8px;
+}
+.editor-empty {
+  padding: 28px;
+  text-align: center;
+  border: 1px dashed var(--border-strong);
+  border-radius: 10px;
+  margin-bottom: 18px;
+  background: var(--bg);
+}
+.editor-empty h3 {
+  font-size: 16px;
+}
+.editor-empty p {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.7;
+  margin: 0;
+}
+.editor-faq {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  border-radius: 10px;
+  padding: 20px;
+  margin-bottom: 16px;
+}
+.editor-faq > .row {
+  margin-bottom: 18px;
+  font-size: 12px;
+}
+.editor-faq label {
+  margin-top: 14px;
+}
+.course-editor button:focus-visible,
+.course-editor summary:focus-visible {
+  outline: 3px solid var(--gold-text);
+  outline-offset: 3px;
+}
+@media (max-width: 980px) {
+  .course-editor-layout {
+    grid-template-columns: 210px minmax(0, 1fr);
+    gap: 20px;
+  }
+  .course-editor .panel {
+    padding: 22px;
+  }
+}
+@media (max-width: 760px) {
+  .course-editor-page {
+    padding-top: 24px;
+  }
+  .course-editor-layout {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+  .course-editor-sidebar {
+    position: static;
+  }
+  .course-editor-sidebar nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .course-editor-sidebar nav button {
+    padding: 12px;
+  }
+  .course-editor-sidebar nav small,
+  .editor-checklist,
+  .editor-course-snapshot {
+    display: none;
+  }
+  .course-editor-sidebar > .eyebrow {
+    margin-bottom: 10px;
+  }
+  .course-editor-topbar {
+    flex-wrap: wrap;
+    top: 0;
+    gap: 12px;
+  }
+  .course-editor-topbar .row {
+    margin-left: auto;
+  }
+  .editor-save-state {
+    font-size: 10px;
+  }
+  .course-editor .panel {
+    padding: 20px 16px;
+  }
+  .editor-section-heading {
+    gap: 12px;
+  }
+  .editor-section-heading h2 {
+    font-size: 22px;
+  }
+  .editor-activity-required {
+    display: none;
+  }
+  .course-editor .editor-item summary {
+    padding: 14px 12px;
+  }
+  .course-editor .editor-item details > :not(summary) {
+    margin-left: 12px;
+    margin-right: 12px;
+  }
+  .course-editor .editor-toolbar {
+    gap: 15px;
+  }
+}
+
+.editor-information-preview {
+  margin-bottom: 24px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.editor-information-preview summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.editor-information-preview p {
+  margin: 12px 0;
+}

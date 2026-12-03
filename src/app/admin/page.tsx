@@ -1,0 +1,553 @@
+﻿import Link from "next/link";
+import "./admin.css";
+import { pageUser } from "@/server/access";
+import { db } from "@/server/db";
+import { PageHeading, Empty, ViewCourseArrow } from "@/components/ui";
+import { ActionButton } from "@/components/actions";
+import { RevokeEnrollment } from "@/components/admin-actions";
+import { AdminManagement } from "@/components/admin-management";
+import { AdminSidebar } from "@/components/admin-sidebar";
+import {
+  AdminProgressReport,
+  type ProgressFilters,
+} from "@/components/admin-progress-report";
+import {
+  Users,
+  GraduationCap,
+  CircleCheck,
+  ClipboardList,
+  Plus,
+  ChevronRight,
+  SlidersHorizontal,
+} from "lucide-react";
+const sections = {
+  courses: {
+    title: "Courses",
+    description: "Review, publish, and keep your course catalog growing.",
+  },
+  applications: {
+    title: "Instructor applications",
+    description: "Meet the people ready to share what they know.",
+  },
+  users: {
+    title: "Users",
+    description:
+      "Manage the people who make your academy a learning community.",
+  },
+  enrollments: {
+    title: "Enrollments",
+    description: "Keep learners moving with the right access and support.",
+  },
+  activity: {
+    title: "Activity log",
+    description:
+      "Review account, learning, payment, and administrative activity.",
+  },
+  progress: {
+    title: "Progress & grades",
+    description:
+      "Follow each learner’s progress, completion, and final course results.",
+  },
+};
+export const metadata = { title: "Academy administration" };
+export default async function Admin({
+  searchParams,
+}: {
+  searchParams: Promise<
+    { tab?: string; account?: string; activityPage?: string } & ProgressFilters
+  >;
+}) {
+  const user = await pageUser("ADMIN");
+  const {
+    tab: requestedTab,
+    account,
+    activityPage,
+    ...progressFilters
+  } = await searchParams;
+  const tab =
+    requestedTab && Object.hasOwn(sections, requestedTab)
+      ? (requestedTab as keyof typeof sections)
+      : "courses";
+  const section = sections[tab];
+  const accountFilter =
+    tab === "activity" && typeof account === "string"
+      ? account.trim().slice(0, 254)
+      : "";
+  const activityPageNumber =
+    typeof activityPage === "string" && /^\d{1,6}$/.test(activityPage)
+      ? Math.max(1, Number(activityPage))
+      : 1;
+  const accountMatch =
+    accountFilter &&
+    (await db.user.findUnique({
+      where: { email: accountFilter.toLowerCase() },
+      select: { id: true },
+    }));
+  const accountId = accountMatch ? accountMatch.id : accountFilter;
+  const activityUrl = (page: number) =>
+    "/admin?" +
+    new URLSearchParams({
+      tab: "activity",
+      account: accountFilter,
+      activityPage: String(page),
+    });
+  const [
+    users,
+    courses,
+    enrollments,
+    applications,
+    logs,
+    completions,
+    userCount,
+    enrollmentCount,
+  ] = await Promise.all([
+    db.user.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 200,
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        roles: true,
+        emailVerified: true,
+      },
+    }),
+    db.course.findMany({
+      include: {
+        owner: { select: { name: true } },
+        revisions: { orderBy: { version: "desc" }, take: 1 },
+      },
+      orderBy: { updatedAt: "desc" },
+      take: 200,
+    }),
+    db.enrollment.findMany({
+      include: {
+        user: { select: { name: true, email: true } },
+        runs: {
+          include: { revision: true },
+          orderBy: { number: "desc" },
+          take: 1,
+        },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 200,
+    }),
+    db.instructorApplication.findMany({
+      where: { status: "PENDING" },
+      include: { user: { select: { name: true, email: true } } },
+    }),
+    tab === "activity"
+      ? db.auditLog.findMany({
+          where: accountId
+            ? { OR: [{ actorId: accountId }, { subjectId: accountId }] }
+            : undefined,
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          skip: (activityPageNumber - 1) * 50,
+          take: 51,
+        })
+      : [],
+    db.enrollmentRun.count({ where: { status: "PASSED" } }),
+    db.user.count(),
+    db.enrollment.count(),
+  ]);
+  const activityAccountIds = [
+    ...new Set(
+      logs.flatMap((log) =>
+        log.subjectId ? [log.actorId, log.subjectId] : [log.actorId],
+      ),
+    ),
+  ];
+  const activityAccounts = activityAccountIds.length
+    ? await db.user.findMany({
+        where: { id: { in: activityAccountIds } },
+        select: { id: true, email: true },
+      })
+    : [];
+  const accountEmails = new Map(
+    activityAccounts.map((account) => [account.id, account.email]),
+  );
+  return (
+    <div className="admin-shell">
+      <AdminSidebar
+        active={tab}
+        pending={applications.length}
+        name={user.name}
+      />
+      <div className="admin-content">
+        <div className="admin-breadcrumb">
+          <span>Workspace</span>
+          <ChevronRight size={13} aria-hidden="true" />
+          <span>Administration</span>
+          <ChevronRight size={13} aria-hidden="true" />
+          <strong>{section.title}</strong>
+        </div>
+        <PageHeading title={section.title} description={section.description}>
+          <div className="row admin-course-actions">
+            {tab === "courses" && (
+              <Link
+                className="outline-button small-button"
+                href="/instructor/courses/import"
+              >
+                Import from LearnPress
+              </Link>
+            )}
+            <Link
+              className="button small-button"
+              href="/instructor/courses/new"
+            >
+              <Plus size={16} aria-hidden="true" />
+              Create course
+            </Link>
+          </div>
+        </PageHeading>
+        <div className="admin-stats">
+          <div>
+            <span className="admin-stat-icon sage">
+              <Users size={20} aria-hidden="true" />
+            </span>
+            <span>
+              Registered users<strong>{userCount}</strong>
+            </span>
+          </div>
+          <div>
+            <span className="admin-stat-icon blue">
+              <GraduationCap size={20} aria-hidden="true" />
+            </span>
+            <span>
+              Course enrollments<strong>{enrollmentCount}</strong>
+            </span>
+          </div>
+          <div>
+            <span className="admin-stat-icon lavender">
+              <CircleCheck size={20} aria-hidden="true" />
+            </span>
+            <span>
+              Completed course runs<strong>{completions}</strong>
+            </span>
+          </div>
+          <div>
+            <span className="admin-stat-icon peach">
+              <ClipboardList size={20} aria-hidden="true" />
+            </span>
+            <span>
+              Pending applications<strong>{applications.length}</strong>
+            </span>
+          </div>
+        </div>
+        {["users", "enrollments"].includes(tab) && (
+          <details className="admin-support">
+            <summary>
+              <span className="admin-support-icon">
+                <SlidersHorizontal size={18} aria-hidden="true" />
+              </span>
+              <span>
+                <strong>Learner support tools</strong>
+                <small>Manage access, enrollments, and instructor roles</small>
+              </span>
+              <span className="admin-support-action">
+                Open tools <ChevronRight size={16} aria-hidden="true" />
+              </span>
+            </summary>
+            <AdminManagement
+              courses={courses.map((c) => ({
+                id: c.id,
+                title: c.revisions[0]?.title ?? c.slug,
+              }))}
+            />
+          </details>
+        )}
+        {tab !== "progress" && (
+          <div className="admin-list-heading">
+            <h2>
+              {tab === "courses"
+                ? "Course catalog"
+                : tab === "users"
+                  ? "User directory"
+                  : tab === "enrollments"
+                    ? "Enrollment records"
+                    : tab === "activity"
+                      ? "Recent activity"
+                      : "Awaiting review"}
+            </h2>
+            <span>
+              {
+                {
+                  courses: courses.length,
+                  users: users.length,
+                  enrollments: enrollments.length,
+                  activity: Math.min(logs.length, 50),
+                  applications: applications.length,
+                }[tab]
+              }{" "}
+              {tab === "activity" ? "recent events" : "records shown"}
+            </span>
+          </div>
+        )}
+        {tab === "progress" && (
+          <AdminProgressReport filters={progressFilters} />
+        )}
+        {tab === "courses" && (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Course</th>
+                  <th>Instructor</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                  <th scope="col">
+                    <span className="sr-only">Public course</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {courses.map((c) => (
+                  <tr key={c.id}>
+                    <td>
+                      <strong>{c.revisions[0]?.title}</strong>
+                      <small>Revision {c.revisions[0]?.version}</small>
+                    </td>
+                    <td>{c.owner.name}</td>
+                    <td>
+                      <span className="tag sage">{c.revisions[0]?.state}</span>
+                    </td>
+                    <td>
+                      <div className="table-actions">
+                        <Link
+                          href={`/instructor/courses/${c.id}/edit`}
+                          className="outline-button"
+                        >
+                          Review content
+                        </Link>
+                        <Link
+                          href={`/admin?tab=progress&courseId=${c.id}`}
+                          className="outline-button"
+                        >
+                          Learner progress
+                        </Link>
+                        {c.revisions[0]?.state === "REVIEW" && (
+                          <>
+                            <ActionButton path={`courses/${c.id}/publish`}>
+                              Publish
+                            </ActionButton>
+                            <ActionButton
+                              path={`courses/${c.id}/return`}
+                              className="outline-button"
+                            >
+                              Return to draft
+                            </ActionButton>
+                          </>
+                        )}
+                        {c.status === "PUBLISHED" && (
+                          <ActionButton
+                            className="outline-button"
+                            path={`courses/${c.id}/archive`}
+                            confirmMessage="Archive this course? Existing learners retain access, but new enrollments will stop."
+                          >
+                            Archive
+                          </ActionButton>
+                        )}
+                      </div>
+                    </td>
+                    <td className="course-link-cell">
+                      {c.status === "PUBLISHED" && c.publishedRevisionId && (
+                        <ViewCourseArrow slug={c.slug} />
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {tab === "applications" &&
+          (applications.length ? (
+            applications.map((a) => (
+              <div className="panel" key={a.id}>
+                <h3>{a.user.name}</h3>
+                <p className="small muted">{a.user.email}</p>
+                <p className="prose">{a.biography}</p>
+                <p>
+                  <strong>Teaching interests:</strong> {a.expertise}
+                </p>
+                <div className="row">
+                  <ActionButton path={`applications/${a.id}/approve`}>
+                    Approve instructor
+                  </ActionButton>
+                  <ActionButton
+                    className="outline-button"
+                    path={`applications/${a.id}/reject`}
+                  >
+                    Decline application
+                  </ActionButton>
+                </div>
+              </div>
+            ))
+          ) : (
+            <Empty
+              title="All caught up."
+              description="New instructor applications will appear here."
+            />
+          ))}
+        {tab === "users" && (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Roles</th>
+                  <th>Email verified</th>
+                  <th>Learning</th>
+                </tr>
+              </thead>
+              <tbody>
+                {users.map((u) => (
+                  <tr key={u.id}>
+                    <td>
+                      <strong>{u.name}</strong>
+                    </td>
+                    <td>{u.email}</td>
+                    <td>
+                      <div className="admin-role-list">
+                        {u.roles.map((role) => (
+                          <span
+                            className={`admin-role ${role === "ADMIN" ? "admin-role-primary" : ""}`}
+                            key={role}
+                          >
+                            {role.charAt(0) + role.slice(1).toLowerCase()}
+                          </span>
+                        ))}
+                      </div>
+                    </td>
+                    <td>
+                      <span
+                        className={`admin-verification ${u.emailVerified ? "is-verified" : ""}`}
+                      >
+                        {u.emailVerified && (
+                          <CircleCheck size={14} aria-hidden="true" />
+                        )}
+                        {u.emailVerified ? "Verified" : "Pending"}
+                      </span>
+                    </td>
+                    <td>
+                      <Link
+                        href={`/admin?tab=progress&userId=${u.id}`}
+                        className="outline-button small-button"
+                      >
+                        View progress
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {tab === "enrollments" && (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Student</th>
+                  <th>Course</th>
+                  <th>Access</th>
+                  <th>Outcome</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {enrollments.map((e) => (
+                  <tr key={e.id}>
+                    <td>
+                      <strong>{e.user.name}</strong>
+                      <small>{e.user.email}</small>
+                    </td>
+                    <td>{e.runs[0]?.revision.title}</td>
+                    <td>{e.status}</td>
+                    <td>{e.runs[0]?.status.replaceAll("_", " ")}</td>
+                    <td>
+                      {e.runs[0] && (
+                        <Link
+                          className="text-link"
+                          href={`/admin?tab=progress&run=${e.runs[0].id}`}
+                        >
+                          Progress & grade ↗
+                        </Link>
+                      )}
+                      {e.status === "ACTIVE" && <RevokeEnrollment id={e.id} />}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {tab === "activity" && (
+          <div>
+            <form action="/admin" className="row">
+              <input type="hidden" name="tab" value="activity" />
+              <label>
+                Account email or ID{" "}
+                <input
+                  name="account"
+                  defaultValue={accountFilter}
+                  maxLength={254}
+                />
+              </label>
+              <button className="outline-button small-button">Filter</button>
+              {accountFilter && <Link href="/admin?tab=activity">Clear</Link>}
+            </form>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Action</th>
+                    <th>Actor</th>
+                    <th>Affected account</th>
+                    <th>Record</th>
+                    <th>Details</th>
+                    <th>Time</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {!logs.length && (
+                    <tr>
+                      <td colSpan={6}>No activity found.</td>
+                    </tr>
+                  )}
+                  {logs.slice(0, 50).map((l) => (
+                    <tr key={l.id}>
+                      <td>{l.action.replaceAll("_", " ")}</td>
+                      <td>{accountEmails.get(l.actorId) ?? l.actorId}</td>
+                      <td>
+                        {l.subjectId
+                          ? (accountEmails.get(l.subjectId) ?? l.subjectId)
+                          : "?"}
+                      </td>
+                      <td className="small">{l.targetId}</td>
+                      <td>{l.detail ?? "—"}</td>
+                      <td>
+                        {l.createdAt.toLocaleString("en-PH", {
+                          timeZone: "Asia/Manila",
+                        })}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="row">
+              {activityPageNumber > 1 && (
+                <Link href={activityUrl(activityPageNumber - 1)}>Previous</Link>
+              )}
+              {logs.length > 50 && (
+                <Link href={activityUrl(activityPageNumber + 1)}>Next</Link>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

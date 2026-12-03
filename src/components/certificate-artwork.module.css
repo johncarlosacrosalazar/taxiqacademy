@@ -1,0 +1,36 @@
+.artwork {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+}
+
+.artwork img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+}
+
+.fields {
+  position: absolute;
+  inset: 0;
+  container-type: inline-size;
+}
+
+.field {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: max-content;
+  max-width: 75%;
+  overflow-wrap: anywhere;
+  color: #1c1917;
+  font-family: Georgia, serif;
+  line-height: 1.1;
+  text-align: center;
+}
+
+@media print {
+  .artwork { break-inside: avoid; }
+  .artwork img { max-height: 170mm; }
+}

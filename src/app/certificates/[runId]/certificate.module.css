@@ -1,0 +1,37 @@
+.page {
+  width: min(100% - 2rem, 58rem);
+  margin: 2rem auto;
+}
+
+.actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.certificate {
+  border: 6px double #24584c;
+  background: white;
+  color: #193830;
+  padding: clamp(1.25rem, 5vw, 3rem);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.certificate h1 { font-size: clamp(1.8rem, 4vw, 3rem); }
+.certificate h2 { font-size: 1.5rem; }
+.issuer { font-weight: 700; }
+.recipient { font-size: 1.6rem; font-weight: 700; }
+.details { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem; }
+.details dd { margin: 0; font-weight: 700; }
+.reference { font-size: 0.85rem; }
+
+@media print {
+  @page { size: landscape; margin: 12mm; }
+  :global(body):has(.page) > :is(header, footer, a),
+  .actions { display: none !important; }
+  .page { width: 100%; margin: 0; }
+  .certificate { break-inside: avoid; }
+}
