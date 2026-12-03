@@ -5,6 +5,7 @@ import { Brand } from "@/components/ui";
 import { SignOut } from "@/components/actions";
 import "./globals.css";
 export const metadata: Metadata = {
+  icons: { icon: "/tax-iq-academy-logo.png" },
   title: {
     default: "TAX IQ ACADEMY — A little curiosity. A lot of possibility.",
     template: "%s | TAX IQ ACADEMY",
