@@ -15,7 +15,7 @@ export function AdminManagement({
     <div className="panel">
       <h2>Support a learner</h2>
       <p className="small muted">
-        Assign or restore enrollment, start a fresh course run while preserving
+        Assign, remove, or restore enrollment, start a fresh course run while preserving
         history, or update instructor access.
       </p>
       <form
@@ -23,6 +23,10 @@ export function AdminManagement({
         onSubmit={async (e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
+          if (
+            f.get("action") === "revoke" &&
+            !window.confirm("Remove this learner’s access to the selected course? Their learning history will be preserved.")
+          ) return;
           setBusy(true);
           setMessage("");
           setError("");
@@ -52,6 +56,7 @@ export function AdminManagement({
             Action
             <select name="action">
               <option value="enroll">Enroll in course</option>
+              <option value="revoke">Remove course access</option>
               <option value="restore">Restore course access (lifetime)</option>
               <option value="restart">Start a fresh course run</option>
               <option value="instructor">Grant instructor access</option>

@@ -1,4 +1,4 @@
-﻿import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { z, ZodError } from "zod";
 import { AppError, requireUser, requireRole } from "@/server/access";
 import { recordActivity } from "@/server/audit";
@@ -148,7 +148,7 @@ async function handle(request: NextRequest, context: Context) {
                   id === "instructor" ? ["STUDENT", "INSTRUCTOR"] : ["STUDENT"],
               },
             });
-          } else if (["restart", "restore"].includes(id)) {
+          } else if (["restart", "restore", "revoke"].includes(id)) {
             const enrollment = await tx.enrollment.findUnique({
               where: {
                 userId_courseId: {
@@ -163,7 +163,12 @@ async function handle(request: NextRequest, context: Context) {
                 "This learner is not enrolled in the selected course.",
               );
             await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${enrollment.id}))`;
-            if (id === "restore")
+            if (id === "revoke")
+              await tx.enrollment.update({
+                where: { id: enrollment.id },
+                data: { status: "REVOKED" },
+              });
+            else if (id === "restore")
               await tx.enrollment.update({
                 where: { id: enrollment.id },
                 data: { status: "ACTIVE", expiresAt: null },
@@ -187,7 +192,7 @@ async function handle(request: NextRequest, context: Context) {
               actorId: user.id,
               action: `ADMIN_${id.toUpperCase()}`,
               subjectId: target.id,
-              targetId: ["restart", "restore"].includes(id)
+              targetId: ["restart", "restore", "revoke"].includes(id)
                 ? input.courseId
                 : target.id,
               detail: input.reason,
