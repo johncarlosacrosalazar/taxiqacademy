@@ -14,7 +14,8 @@
     "db:seed": "tsx scripts/seed.ts",
     "db:local": "node scripts/local-db.mjs start",
     "db:stop": "node scripts/local-db.mjs stop",
-    "test:integration": "tsx --test --test-concurrency=1 tests/integration/*.test.ts"
+    "test:integration": "tsx --test --test-concurrency=1 tests/integration/*.test.ts",
+    "deploy": "npm run db:migrate && npm run build"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.0.0",
