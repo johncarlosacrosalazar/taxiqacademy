@@ -1,4 +1,4 @@
-﻿import Link from "next/link";
+import Link from "next/link";
 import "./admin.css";
 import { pageUser } from "@/server/access";
 import { db } from "@/server/db";
@@ -91,6 +91,7 @@ export default async function Admin({
       account: accountFilter,
       activityPage: String(page),
     });
+  const showLearnerSupport = tab === "users" || tab === "enrollments";
   const [
     users,
     courses,
@@ -100,6 +101,8 @@ export default async function Admin({
     completions,
     userCount,
     enrollmentCount,
+    supportLearners,
+    supportCourses,
   ] = await Promise.all([
     db.user.findMany({
       orderBy: { createdAt: "desc" },
@@ -149,6 +152,29 @@ export default async function Admin({
     db.enrollmentRun.count({ where: { status: "PASSED" } }),
     db.user.count(),
     db.enrollment.count(),
+    showLearnerSupport
+      ? db.user.findMany({
+          orderBy: { email: "asc" },
+          select: {
+            email: true,
+            enrollments: { select: { courseId: true } },
+          },
+        })
+      : [],
+    showLearnerSupport
+      ? db.course.findMany({
+          orderBy: { slug: "asc" },
+          select: {
+            id: true,
+            slug: true,
+            revisions: {
+              orderBy: { version: "desc" },
+              take: 1,
+              select: { title: true },
+            },
+          },
+        })
+      : [],
   ]);
   const activityAccountIds = [
     ...new Set(
@@ -234,7 +260,7 @@ export default async function Admin({
             </span>
           </div>
         </div>
-        {["users", "enrollments"].includes(tab) && (
+        {showLearnerSupport && (
           <details className="admin-support">
             <summary>
               <span className="admin-support-icon">
@@ -249,7 +275,8 @@ export default async function Admin({
               </span>
             </summary>
             <AdminManagement
-              courses={courses.map((c) => ({
+              learners={supportLearners}
+              courses={supportCourses.map((c) => ({
                 id: c.id,
                 title: c.revisions[0]?.title ?? c.slug,
               }))}

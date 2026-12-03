@@ -4,13 +4,31 @@ import { useRouter } from "next/navigation";
 import { api } from "./actions";
 export function AdminManagement({
   courses,
+  learners,
 }: {
   courses: { id: string; title: string }[];
+  learners: { email: string; enrollments: { courseId: string }[] }[];
 }) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [action, setAction] = useState("");
+  const [email, setEmail] = useState("");
+  const [courseId, setCourseId] = useState("");
   const router = useRouter();
+  const roleAction = action === "instructor" || action === "student";
+  const filterEnrollments = action !== "enroll" && !roleAction;
+  const selectedLearner = learners.find((learner) => learner.email === email);
+  const visibleLearners = filterEnrollments && courseId
+    ? learners.filter((learner) =>
+        learner.enrollments.some((enrollment) => enrollment.courseId === courseId),
+      )
+    : learners;
+  const visibleCourses = filterEnrollments && selectedLearner
+    ? courses.filter((course) =>
+        selectedLearner.enrollments.some((enrollment) => enrollment.courseId === course.id),
+      )
+    : courses;
   return (
     <div className="panel">
       <h2>Support a learner</h2>
@@ -37,7 +55,7 @@ export function AdminManagement({
           try {
             await api(`management/${f.get("action")}`, {
               email: f.get("email"),
-              courseId: f.get("courseId"),
+              courseId: roleAction ? "" : courseId,
               reason: f.get("reason"),
             });
             setMessage(
@@ -54,11 +72,38 @@ export function AdminManagement({
         <div className="form-grid">
           <label>
             Student email
-            <input type="email" name="email" required />
+            <select
+              name="email"
+              value={email}
+              onChange={(event) => setEmail(event.currentTarget.value)}
+              required
+            >
+              <option value="">
+                {visibleLearners.length ? "Select a learner" : "No learners enrolled in this course"}
+              </option>
+              {visibleLearners.map((learner) => (
+                <option value={learner.email} key={learner.email}>{learner.email}</option>
+              ))}
+            </select>
           </label>
           <label>
             Action
-            <select name="action">
+            <select
+              name="action"
+              value={action}
+              onChange={(event) => {
+                const next = event.currentTarget.value;
+                setAction(next);
+                if (
+                  next === "instructor" ||
+                  next === "student" ||
+                  (next !== "enroll" && selectedLearner &&
+                    !selectedLearner.enrollments.some((enrollment) => enrollment.courseId === courseId))
+                ) setCourseId("");
+              }}
+              required
+            >
+              <option value="">Select an action</option>
               <option value="enroll">Enroll in course</option>
               <option value="revoke">Remove course access</option>
               <option value="restore">Restore course access (lifetime)</option>
@@ -70,9 +115,17 @@ export function AdminManagement({
           </label>
           <label>
             Course (for enrollment actions)
-            <select name="courseId">
-              <option value="">Select a course</option>
-              {courses.map((c) => (
+            <select
+              name="courseId"
+              value={courseId}
+              onChange={(event) => setCourseId(event.currentTarget.value)}
+              disabled={roleAction}
+              required={!roleAction}
+            >
+              <option value="">
+                {visibleCourses.length ? "Select a course" : "No courses for this learner"}
+              </option>
+              {visibleCourses.map((c) => (
                 <option value={c.id} key={c.id}>
                   {c.title}
                 </option>
