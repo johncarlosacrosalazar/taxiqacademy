@@ -5,6 +5,7 @@ import {
   ClipboardCheck,
   ArrowLeft,
   ArrowRight,
+  LockKeyhole,
 } from "lucide-react";
 import { pageUser, AppError } from "@/server/access";
 import { learningRun } from "@/server/services";
@@ -12,6 +13,8 @@ import { parseCurriculum, type Answers } from "@/lib/curriculum";
 import { ActionButton } from "@/components/actions";
 import { Quiz } from "@/components/quiz";
 import { summarizeLearning } from "@/lib/learning-report";
+import { readCourseSettings } from "@/lib/course-settings";
+import { lockedActivityIds } from "@/lib/content-release";
 export const metadata = { title: "Learning space" };
 export default async function Learning({
   params,
@@ -42,6 +45,9 @@ export default async function Learning({
     throw error;
   }
   const items = parseCurriculum(run.revision.curriculum);
+  const locked = readCourseSettings(run.revision.settings).sequentialRelease
+    ? lockedActivityIds(items, run.progress, run.attempts)
+    : new Set<string>();
   const item = items.find((i) => i.id === itemId) ?? items[0];
   const index = items.indexOf(item);
   const done = (id: string) =>
@@ -89,7 +95,9 @@ export default async function Learning({
                     key={i.id}
                     href={`/learn/${runId}?item=${i.id}`}
                   >
-                    {done(i.id) ? (
+                    {locked.has(i.id) ? (
+                      <LockKeyhole size={17} aria-label="Locked" />
+                    ) : done(i.id) ? (
                       <CheckCircle2 size={17} />
                     ) : i.type === "QUIZ" ? (
                       <ClipboardCheck size={17} />
@@ -130,7 +138,9 @@ export default async function Learning({
           {item.minutes} min · {item.required ? "Required" : "Optional"} ·
           Course run {run.number}
         </p>
-        {item.type === "LESSON" ? (
+        {locked.has(item.id) ? (
+          <p className="notice">Complete the earlier required activities to unlock this activity.</p>
+        ) : item.type === "LESSON" ? (
           <>
             {item.videoUrl && (
               <iframe

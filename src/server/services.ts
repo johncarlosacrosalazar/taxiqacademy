@@ -1,4 +1,4 @@
-﻿import { recordActivity } from "./audit";
+import { recordActivity } from "./audit";
 import { db } from "./db";
 import { AppError, requireRole } from "./access";
 import {
@@ -11,6 +11,7 @@ import {
 import type { User, Prisma } from "@/generated/prisma/client";
 import { createHash } from "node:crypto";
 import { readCourseSettings } from "@/lib/course-settings";
+import { lockedActivityIds } from "@/lib/content-release";
 import { checkEnrollmentCapacity, createEnrollment } from "./enrollment";
 type Tx = Prisma.TransactionClient;
 const runInclude = {
@@ -325,6 +326,18 @@ async function updateCompletion(tx: Tx, runId: string, user: User) {
   }
   return done;
 }
+function requireUnlockedActivity(
+  run: Awaited<ReturnType<typeof authorizedRun>>,
+  items: ReturnType<typeof parseCurriculum>,
+  itemId: string,
+) {
+  if (
+    readCourseSettings(run.revision.settings).sequentialRelease &&
+    lockedActivityIds(items, run.progress, run.attempts).has(itemId)
+  ) {
+    throw new AppError(403, "Complete the earlier required activities first.");
+  }
+}
 export async function completeLesson(
   user: User,
   runId: string,
@@ -333,10 +346,12 @@ export async function completeLesson(
   return db.$transaction(async (tx) => {
     await lock(tx, runId);
     const run = await authorizedRun(tx, user.id, runId, true);
-    const item = parseCurriculum(run.revision.curriculum).find(
+    const items = parseCurriculum(run.revision.curriculum);
+    const item = items.find(
       (i) => i.id === itemId && i.type === "LESSON",
     );
     if (!item) throw new AppError(404, "Lesson not found.");
+    requireUnlockedActivity(run, items, itemId);
     if (!run.progress.some((progress) => progress.itemId === itemId)) {
       await tx.lessonProgress.create({ data: { runId, itemId } });
       await recordActivity(tx, {
@@ -353,10 +368,12 @@ export async function startQuiz(user: User, runId: string, itemId: string) {
   return db.$transaction(async (tx) => {
     await lock(tx, runId);
     const run = await authorizedRun(tx, user.id, runId, true);
-    const item = parseCurriculum(run.revision.curriculum).find(
+    const items = parseCurriculum(run.revision.curriculum);
+    const item = items.find(
       (i) => i.id === itemId && i.type === "QUIZ",
     );
     if (!item) throw new AppError(404, "Quiz not found.");
+    requireUnlockedActivity(run, items, itemId);
     const attempts = run.attempts
       .filter((a) => a.itemId === itemId)
       .sort((a, b) => b.number - a.number);
@@ -410,9 +427,11 @@ export async function answerQuiz(
     });
     if (attempt.submittedAt)
       return { score: attempt.score, passed: attempt.passed, submitted: true };
-    const item = parseCurriculum(run.revision.curriculum).find(
+    const items = parseCurriculum(run.revision.curriculum);
+    const item = items.find(
       (i) => i.id === attempt.itemId,
     )!;
+    requireUnlockedActivity(run, items, attempt.itemId);
     const expired = !!attempt.expiresAt && attempt.expiresAt <= new Date();
     if (!submit && !expired) {
       await tx.quizAttempt.update({

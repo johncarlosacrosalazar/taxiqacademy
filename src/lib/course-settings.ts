@@ -51,6 +51,7 @@ export const courseSettingsSchema = z.object({
   tags: z.array(z.string().trim().min(1).max(40)).max(12).default([]),
   featured: z.boolean().default(false),
   enrollmentOpen: z.boolean().default(true),
+  sequentialRelease: z.boolean().default(false),
   priceCents: z
     .number()
     .int()

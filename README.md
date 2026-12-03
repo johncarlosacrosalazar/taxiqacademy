@@ -76,7 +76,9 @@ revision can open **My certificates** under **My learning** and choose
 **Print or save as PDF**. The certificate keeps the learner's name at
 completion and the settings from the enrolled course revision. Existing
 enrollments retain their original revisions. Historical WordPress certificates
-require a separate migration. Scheduled content release remains future work.
+require a separate migration.
+
+**Content release:** In **Course details**, choose **Unlock in curriculum order** and publish the revision. Learners complete required lessons and pass required quizzes to unlock later activities. Optional activities do not block progression. Existing enrollments keep the settings of their enrolled revision. Public lesson previews remain available when explicitly enabled.
 
 ## Course pricing and payments
 

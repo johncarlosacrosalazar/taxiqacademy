@@ -54,6 +54,22 @@ export function CourseDetailsSettings({
       </div>
       <div className="form-grid">
         <label>
+          Content release
+          <select
+            value={settings.sequentialRelease ? "sequential" : "all"}
+            onChange={(event) =>
+              onChange({
+                ...settings,
+                sequentialRelease: event.currentTarget.value === "sequential",
+              })
+            }
+          >
+            <option value="all">All activities available</option>
+            <option value="sequential">Unlock in curriculum order</option>
+          </select>
+          <small>Finish required lessons and pass required quizzes to unlock later activities.</small>
+        </label>
+        <label>
           Language options
           <input
             maxLength={60}
