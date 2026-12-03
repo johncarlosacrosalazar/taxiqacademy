@@ -118,7 +118,7 @@ export default async function Learning({
         {run.completedAt && (
           <div className="success">
             Course completed. You’ve earned a moment to celebrate.{" "}
-            {run.number <= run.revision.retakeLimit && (
+            {run.revisionRunCount <= run.revision.retakeLimit && (
               <ActionButton
                 path={`runs/${runId}/retake`}
                 className="outline-button small-button"

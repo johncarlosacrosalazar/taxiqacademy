@@ -293,7 +293,15 @@ async function authorizedRun(
   return run;
 }
 export async function learningRun(userId: string, runId: string) {
-  return authorizedRun(db, userId, runId);
+  const run = await authorizedRun(db, userId, runId);
+  const revisionRunCount = await db.enrollmentRun.count({
+    where: {
+      enrollmentId: run.enrollmentId,
+      revisionId: run.revisionId,
+      number: { lte: run.number },
+    },
+  });
+  return { ...run, revisionRunCount };
 }
 async function updateCompletion(tx: Tx, runId: string, user: User) {
   const run = await tx.enrollmentRun.findUniqueOrThrow({
@@ -479,7 +487,10 @@ export async function retake(user: User, runId: string) {
     if (latest.id !== runId) return { runId: latest.id };
     if (!latest.completedAt)
       throw new AppError(409, "Complete the current course run first.");
-    if (latest.number > initial.revision.retakeLimit)
+    const revisionRunCount = await tx.enrollmentRun.count({
+      where: { enrollmentId: initial.enrollmentId, revisionId: initial.revisionId },
+    });
+    if (revisionRunCount > initial.revision.retakeLimit)
       throw new AppError(409, "No course retakes remaining.");
     const next = await tx.enrollmentRun.create({
       data: {

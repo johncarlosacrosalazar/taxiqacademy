@@ -23,10 +23,14 @@ export function AdminManagement({
         onSubmit={async (e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
-          if (
-            f.get("action") === "revoke" &&
-            !window.confirm("Remove this learner’s access to the selected course? Their learning history will be preserved.")
-          ) return;
+          const action = f.get("action");
+          const confirmation =
+            action === "revoke"
+              ? "Remove this learner’s access to the selected course? Their learning history will be preserved."
+              : action === "move-to-latest"
+                ? "Start this learner on the latest published revision? Their previous run will remain in the history."
+                : "";
+          if (confirmation && !window.confirm(confirmation)) return;
           setBusy(true);
           setMessage("");
           setError("");
@@ -59,6 +63,7 @@ export function AdminManagement({
               <option value="revoke">Remove course access</option>
               <option value="restore">Restore course access (lifetime)</option>
               <option value="restart">Start a fresh course run</option>
+              <option value="move-to-latest">Move to latest published revision</option>
               <option value="instructor">Grant instructor access</option>
               <option value="student">Remove instructor access</option>
             </select>

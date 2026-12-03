@@ -148,7 +148,7 @@ async function handle(request: NextRequest, context: Context) {
                   id === "instructor" ? ["STUDENT", "INSTRUCTOR"] : ["STUDENT"],
               },
             });
-          } else if (["restart", "restore", "revoke"].includes(id)) {
+          } else if (["restart", "restore", "revoke", "move-to-latest"].includes(id)) {
             const enrollment = await tx.enrollment.findUnique({
               where: {
                 userId_courseId: {
@@ -178,10 +178,29 @@ async function handle(request: NextRequest, context: Context) {
                 where: { enrollmentId: enrollment.id },
                 orderBy: { number: "desc" },
               });
+              let revisionId = latest.revisionId;
+              if (id === "move-to-latest") {
+                const current = await tx.enrollment.findUniqueOrThrow({
+                  where: { id: enrollment.id },
+                  include: { course: true },
+                });
+                if (
+                  current.status !== "ACTIVE" ||
+                  (current.expiresAt && current.expiresAt <= new Date())
+                )
+                  throw new AppError(409, "Restore this learner’s course access before moving them.");
+                const { status, publishedRevisionId } = current.course;
+                if (status !== "PUBLISHED" || !publishedRevisionId)
+                  throw new AppError(409, "This course has no available published revision.");
+                if (publishedRevisionId === latest.revisionId)
+                  throw new AppError(409, "The learner is already on the latest published revision.");
+                revisionId = publishedRevisionId;
+                await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${latest.id}))`;
+              }
               await tx.enrollmentRun.create({
                 data: {
                   enrollmentId: enrollment.id,
-                  revisionId: latest.revisionId,
+                  revisionId,
                   number: latest.number + 1,
                 },
               });
@@ -192,7 +211,7 @@ async function handle(request: NextRequest, context: Context) {
               actorId: user.id,
               action: `ADMIN_${id.toUpperCase()}`,
               subjectId: target.id,
-              targetId: ["restart", "restore", "revoke"].includes(id)
+              targetId: ["restart", "restore", "revoke", "move-to-latest"].includes(id)
                 ? input.courseId
                 : target.id,
               detail: input.reason,
