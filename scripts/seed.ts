@@ -5,6 +5,7 @@ import { hashPassword } from "better-auth/crypto";
 import { mkdirSync, writeFileSync, existsSync, readFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { courseSchema, type Item } from "../src/lib/curriculum";
+import { demoAccounts as accounts } from "./demo-accounts";
 const db = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
 });
@@ -17,26 +18,6 @@ mkdirSync(".local", { recursive: true });
 const password = existsSync(".local/demo-accounts.json")
   ? JSON.parse(readFileSync(".local/demo-accounts.json", "utf8")).password
   : randomBytes(15).toString("base64url");
-const accounts = [
-  {
-    id: "demo-admin",
-    name: "Academy Admin",
-    email: "admin@theacademy.local",
-    roles: ["STUDENT", "INSTRUCTOR", "ADMIN"],
-  },
-  {
-    id: "demo-instructor",
-    name: "Jamie Rivera",
-    email: "instructor@theacademy.local",
-    roles: ["STUDENT", "INSTRUCTOR"],
-  },
-  {
-    id: "demo-student",
-    name: "Alex Morgan",
-    email: "student@theacademy.local",
-    roles: ["STUDENT"],
-  },
-];
 const hashed = await hashPassword(password);
 for (const user of accounts) {
   await db.user.upsert({
