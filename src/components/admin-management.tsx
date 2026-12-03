@@ -13,20 +13,22 @@ export function AdminManagement({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [action, setAction] = useState("");
-  const [email, setEmail] = useState("");
+  const [emails, setEmails] = useState<string[]>([]);
   const [courseId, setCourseId] = useState("");
   const router = useRouter();
   const roleAction = action === "instructor" || action === "student";
   const filterEnrollments = action !== "enroll" && !roleAction;
-  const selectedLearner = learners.find((learner) => learner.email === email);
+  const selectedLearners = learners.filter((learner) => emails.includes(learner.email));
   const visibleLearners = filterEnrollments && courseId
     ? learners.filter((learner) =>
         learner.enrollments.some((enrollment) => enrollment.courseId === courseId),
       )
     : learners;
-  const visibleCourses = filterEnrollments && selectedLearner
+  const visibleCourses = filterEnrollments && selectedLearners.length
     ? courses.filter((course) =>
-        selectedLearner.enrollments.some((enrollment) => enrollment.courseId === course.id),
+        selectedLearners.every((learner) =>
+          learner.enrollments.some((enrollment) => enrollment.courseId === course.id),
+        ),
       )
     : courses;
   return (
@@ -41,29 +43,42 @@ export function AdminManagement({
         onSubmit={async (e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
-          const action = f.get("action");
+          if (!emails.length || (!roleAction && !courseId)) return;
           const confirmation =
             action === "revoke"
-              ? "Remove this learner’s access to the selected course? Their learning history will be preserved."
+              ? "Remove the selected learners’ course access? Their learning history will be preserved."
               : action === "move-to-latest"
-                ? "Start this learner on the latest published revision? Their previous run will remain in the history."
-                : "";
+                ? "Start the selected learners on the latest published revision? Previous runs will remain in their history."
+                : emails.length > 1
+                  ? "Apply this change to all selected learners?"
+                  : "";
           if (confirmation && !window.confirm(confirmation)) return;
           setBusy(true);
           setMessage("");
           setError("");
+
+          const failures: { email: string; message: string }[] = [];
           try {
-            await api(`management/${f.get("action")}`, {
-              email: f.get("email"),
-              courseId: roleAction ? "" : courseId,
-              reason: f.get("reason"),
-            });
-            setMessage(
-              "The change has been saved and recorded in the activity log.",
-            );
-            router.refresh();
-          } catch (err) {
-            setError((err as Error).message);
+            for (const email of emails) {
+              try {
+                await api(`management/${action}`, {
+                  email,
+                  courseId: roleAction ? "" : courseId,
+                  reason: f.get("reason"),
+                });
+              } catch (err) {
+                failures.push({ email, message: (err as Error).message });
+              }
+            }
+            const updated = emails.length - failures.length;
+            if (updated) {
+              setMessage(`Updated ${updated} of ${emails.length} learners. Changes were recorded in the activity log.`);
+              router.refresh();
+            }
+            if (failures.length) {
+              setEmails(failures.map((failure) => failure.email));
+              setError(failures.map((failure) => `${failure.email}: ${failure.message}`).join("\n"));
+            }
           } finally {
             setBusy(false);
           }
@@ -74,17 +89,24 @@ export function AdminManagement({
             Student email
             <select
               name="email"
-              value={email}
-              onChange={(event) => setEmail(event.currentTarget.value)}
+              multiple={!roleAction}
+              size={roleAction ? undefined : 5}
+              value={roleAction ? (emails[0] ?? "") : emails}
+              onChange={(event) =>
+                setEmails(Array.from(event.currentTarget.selectedOptions, (option) => option.value).filter(Boolean))
+              }
+              disabled={busy}
               required
             >
-              <option value="">
-                {visibleLearners.length ? "Select a learner" : "No learners enrolled in this course"}
-              </option>
+              {roleAction && <option value="">Select a learner</option>}
               {visibleLearners.map((learner) => (
                 <option value={learner.email} key={learner.email}>{learner.email}</option>
               ))}
             </select>
+            {!visibleLearners.length && <small>No learners enrolled in this course.</small>}
+            {!roleAction && visibleLearners.length > 0 && (
+              <small>Hold Ctrl or Command to select multiple learners. {emails.length} selected.</small>
+            )}
           </label>
           <label>
             Action
@@ -94,13 +116,19 @@ export function AdminManagement({
               onChange={(event) => {
                 const next = event.currentTarget.value;
                 setAction(next);
-                if (
-                  next === "instructor" ||
-                  next === "student" ||
-                  (next !== "enroll" && selectedLearner &&
-                    !selectedLearner.enrollments.some((enrollment) => enrollment.courseId === courseId))
-                ) setCourseId("");
+                if (next === "instructor" || next === "student") {
+                  setEmails(emails.slice(0, 1));
+                  setCourseId("");
+                } else if (
+                  next !== "enroll" &&
+                  !selectedLearners.every((learner) =>
+                    learner.enrollments.some((enrollment) => enrollment.courseId === courseId),
+                  )
+                ) {
+                  setCourseId("");
+                }
               }}
+              disabled={busy}
               required
             >
               <option value="">Select an action</option>
@@ -119,11 +147,11 @@ export function AdminManagement({
               name="courseId"
               value={courseId}
               onChange={(event) => setCourseId(event.currentTarget.value)}
-              disabled={roleAction}
+              disabled={roleAction || busy}
               required={!roleAction}
             >
               <option value="">
-                {visibleCourses.length ? "Select a course" : "No courses for this learner"}
+                {visibleCourses.length ? "Select a course" : "No course shared by the selected learners"}
               </option>
               {visibleCourses.map((c) => (
                 <option value={c.id} key={c.id}>
@@ -137,7 +165,7 @@ export function AdminManagement({
             <input name="reason" required minLength={5} maxLength={1000} />
           </label>
         </div>
-        <button className="button" disabled={busy}>
+        <button className="button" disabled={busy || !emails.length || (!roleAction && !courseId)}>
           {busy ? "Saving…" : "Apply change"}
         </button>
         {message && (
@@ -146,9 +174,9 @@ export function AdminManagement({
           </p>
         )}
         {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
+          <div className="error" role="alert">
+            {error.split("\n").map((message, index) => <div key={index}>{message}</div>)}
+          </div>
         )}
       </form>
     </div>
