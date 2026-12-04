@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Form from "next/form";
 import "./admin.css";
 import { pageUser } from "@/server/access";
 import { db } from "@/server/db";
@@ -21,8 +22,22 @@ import {
   ChevronDown,
   SlidersHorizontal,
 } from "lucide-react";
+import { AdminActivityLog } from "@/components/admin-activity-log";
 import { AdminUserSearch } from "@/components/admin-user-search";
+import { StripeSettingsForm } from "@/components/stripe-settings-form";
+import { AdminCoupons } from "@/components/admin-coupons";
+import { getPaymentSettings } from "@/server/payment-settings";
+import { getOriginConfig } from "@/server/origins";
 const sections = {
+  coupons: {
+    title: "Coupons",
+    description:
+      "Create discount codes and choose which courses they apply to.",
+  },
+  settings: {
+    title: "Settings",
+    description: "Configure how your academy accepts course payments.",
+  },
   courses: {
     title: "Courses",
     description: "Review, publish, and keep your course catalog growing.",
@@ -63,6 +78,10 @@ export default async function Admin({
       userSearch?: string;
       userRole?: string;
       userStatus?: string;
+      couponAfter?: string;
+      enrollmentSearch?: string;
+      enrollmentCourse?: string;
+      enrollmentAccess?: string;
     } & ProgressFilters
   >;
 }) {
@@ -74,6 +93,10 @@ export default async function Admin({
     userSearch,
     userRole,
     userStatus,
+    couponAfter,
+    enrollmentSearch,
+    enrollmentCourse,
+    enrollmentAccess,
     ...progressFilters
   } = await searchParams;
   const tab =
@@ -81,6 +104,56 @@ export default async function Admin({
       ? (requestedTab as keyof typeof sections)
       : "courses";
   const section = sections[tab];
+  if (tab === "coupons") {
+    const pending = await db.instructorApplication.count({
+      where: { status: "PENDING" },
+    });
+    return (
+      <div className="admin-shell">
+        <AdminSidebar active={tab} pending={pending} name={user.name} />
+        <div className="admin-content">
+          <PageHeading
+            title={section.title}
+            description={section.description}
+          />
+          <AdminCoupons cursor={couponAfter} />
+        </div>
+      </div>
+    );
+  }
+  if (tab === "settings") {
+    const config = await getPaymentSettings();
+    const pending = await db.instructorApplication.count({
+      where: { status: "PENDING" },
+    });
+    const checkoutLabel =
+      config.checkoutMode === "stripe"
+        ? config.live
+          ? "Live Stripe checkout"
+          : "Stripe test mode"
+        : config.checkoutMode === "mock"
+          ? "Simulated checkout"
+          : "Paid checkout off";
+    return (
+      <div className="admin-shell">
+        <AdminSidebar active={tab} pending={pending} name={user.name} />
+        <div className="admin-content">
+          <PageHeading
+            title={section.title}
+            description={section.description}
+          />
+          <StripeSettingsForm
+            mode={config.mode}
+            checkoutLabel={checkoutLabel}
+            hasApiKey={Boolean(config.secretKey)}
+            hasWebhookSecret={Boolean(config.webhookSecret)}
+            allowPromotionCodes={config.allowPromotionCodes}
+            webhookUrl={`${getOriginConfig().baseURL}/api/payments/stripe`}
+          />
+        </div>
+      </div>
+    );
+  }
   const userQuery =
     tab === "users" && typeof userSearch === "string"
       ? userSearch.trim().slice(0, 254)
@@ -111,14 +184,26 @@ export default async function Admin({
       select: { id: true },
     }));
   const accountId = accountMatch ? accountMatch.id : accountFilter;
-  const activityUrl = (page: number) =>
-    "/admin?" +
-    new URLSearchParams({
-      tab: "activity",
-      account: accountFilter,
-      activityPage: String(page),
-    });
   const showLearnerSupport = tab === "users" || tab === "enrollments";
+  const enrollmentQuery =
+    tab === "enrollments" && typeof enrollmentSearch === "string"
+      ? enrollmentSearch.trim().slice(0, 254)
+      : "";
+  const enrollmentCourseId =
+    tab === "enrollments" && typeof enrollmentCourse === "string"
+      ? enrollmentCourse.slice(0, 200)
+      : "";
+  const enrollmentStatus =
+    tab === "enrollments" &&
+    (enrollmentAccess === "ACTIVE" ||
+      enrollmentAccess === "EXPIRED" ||
+      enrollmentAccess === "REVOKED")
+      ? enrollmentAccess
+      : "";
+  const now = new Date();
+  const hasEnrollmentFilters = Boolean(
+    enrollmentQuery || enrollmentCourseId || enrollmentStatus,
+  );
   const [
     users,
     courses,
@@ -167,6 +252,26 @@ export default async function Admin({
       take: 200,
     }),
     db.enrollment.findMany({
+      where: {
+        courseId: enrollmentCourseId || undefined,
+        user: enrollmentQuery
+          ? {
+              OR: [
+                { name: { contains: enrollmentQuery, mode: "insensitive" } },
+                { email: { contains: enrollmentQuery, mode: "insensitive" } },
+              ],
+            }
+          : undefined,
+        status:
+          enrollmentStatus === "EXPIRED"
+            ? "ACTIVE"
+            : enrollmentStatus || undefined,
+        expiresAt: enrollmentStatus === "EXPIRED" ? { lte: now } : undefined,
+        OR:
+          enrollmentStatus === "ACTIVE"
+            ? [{ expiresAt: null }, { expiresAt: { gt: now } }]
+            : undefined,
+      },
       include: {
         user: { select: { name: true, email: true } },
         runs: {
@@ -251,58 +356,62 @@ export default async function Admin({
           <strong>{section.title}</strong>
         </div>
         <PageHeading title={section.title} description={section.description}>
-          <div className="row admin-course-actions">
-            {tab === "courses" && (
+          {tab !== "activity" && (
+            <div className="row admin-course-actions">
+              {tab === "courses" && (
+                <Link
+                  className="outline-button small-button"
+                  href="/instructor/courses/import"
+                >
+                  Import from LearnPress
+                </Link>
+              )}
               <Link
-                className="outline-button small-button"
-                href="/instructor/courses/import"
+                className="button small-button"
+                href="/instructor/courses/new"
               >
-                Import from LearnPress
+                <Plus size={16} aria-hidden="true" />
+                Create course
               </Link>
-            )}
-            <Link
-              className="button small-button"
-              href="/instructor/courses/new"
-            >
-              <Plus size={16} aria-hidden="true" />
-              Create course
-            </Link>
-          </div>
+            </div>
+          )}
         </PageHeading>
-        <div className="admin-stats">
-          <div>
-            <span className="admin-stat-icon sage">
-              <Users size={20} aria-hidden="true" />
-            </span>
-            <span>
-              Registered users<strong>{userCount}</strong>
-            </span>
+        {tab !== "activity" && (
+          <div className="admin-stats">
+            <div>
+              <span className="admin-stat-icon sage">
+                <Users size={20} aria-hidden="true" />
+              </span>
+              <span>
+                Registered users<strong>{userCount}</strong>
+              </span>
+            </div>
+            <div>
+              <span className="admin-stat-icon blue">
+                <GraduationCap size={20} aria-hidden="true" />
+              </span>
+              <span>
+                Course enrollments<strong>{enrollmentCount}</strong>
+              </span>
+            </div>
+            <div>
+              <span className="admin-stat-icon lavender">
+                <CircleCheck size={20} aria-hidden="true" />
+              </span>
+              <span>
+                Completed course runs<strong>{completions}</strong>
+              </span>
+            </div>
+            <div>
+              <span className="admin-stat-icon peach">
+                <ClipboardList size={20} aria-hidden="true" />
+              </span>
+              <span>
+                Pending applications<strong>{applications.length}</strong>
+              </span>
+            </div>
           </div>
-          <div>
-            <span className="admin-stat-icon blue">
-              <GraduationCap size={20} aria-hidden="true" />
-            </span>
-            <span>
-              Course enrollments<strong>{enrollmentCount}</strong>
-            </span>
-          </div>
-          <div>
-            <span className="admin-stat-icon lavender">
-              <CircleCheck size={20} aria-hidden="true" />
-            </span>
-            <span>
-              Completed course runs<strong>{completions}</strong>
-            </span>
-          </div>
-          <div>
-            <span className="admin-stat-icon peach">
-              <ClipboardList size={20} aria-hidden="true" />
-            </span>
-            <span>
-              Pending applications<strong>{applications.length}</strong>
-            </span>
-          </div>
-        </div>
+        )}
         {showLearnerSupport && (
           <details className="admin-support">
             <summary>
@@ -326,7 +435,7 @@ export default async function Admin({
             />
           </details>
         )}
-        {tab !== "progress" && (
+        {tab !== "progress" && tab !== "activity" && (
           <div className="admin-list-heading">
             <h2>
               {tab === "courses"
@@ -335,9 +444,7 @@ export default async function Admin({
                   ? "User directory"
                   : tab === "enrollments"
                     ? "Enrollment records"
-                    : tab === "activity"
-                      ? "Recent activity"
-                      : "Awaiting review"}
+                    : "Awaiting review"}
             </h2>
             <span aria-live={tab === "users" ? "polite" : undefined}>
               {
@@ -345,11 +452,10 @@ export default async function Admin({
                   courses: courses.length,
                   users: users.length,
                   enrollments: enrollments.length,
-                  activity: Math.min(logs.length, 50),
                   applications: applications.length,
                 }[tab]
               }{" "}
-              {tab === "activity" ? "recent events" : "records shown"}
+              records shown
             </span>
           </div>
         )}
@@ -568,159 +674,173 @@ export default async function Admin({
           </>
         )}
         {tab === "enrollments" && (
-          <div className="table-wrap">
-            <table className="admin-enrollment-table">
-              <thead>
-                <tr>
-                  <th>Student</th>
-                  <th>Course</th>
-                  <th>Access</th>
-                  <th>Outcome</th>
-                  <th className="admin-row-actions-cell">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {enrollments.length === 0 && (
-                  <tr>
-                    <td colSpan={5}>No enrollments yet.</td>
-                  </tr>
-                )}
-                {enrollments.map((enrollment) => {
-                  const run = enrollment.runs[0];
-                  const menuId = `enrollment-actions-${enrollment.id}`;
-                  const canRevoke = enrollment.status === "ACTIVE";
-                  return (
-                    <tr key={enrollment.id}>
-                      <td>
-                        <strong>{enrollment.user.name}</strong>
-                        <small>{enrollment.user.email}</small>
-                      </td>
-                      <td className="admin-enrollment-course">
-                        {run?.revision.title ?? "—"}
-                      </td>
-                      <td>
-                        <span
-                          className="admin-enrollment-status"
-                          data-status={enrollment.status}
-                        >
-                          {enrollment.status.toLowerCase().replaceAll("_", " ")}
-                        </span>
-                      </td>
-                      <td>
-                        {run ? (
-                          <span
-                            className="admin-enrollment-status"
-                            data-status={run.status}
-                          >
-                            {run.status.toLowerCase().replaceAll("_", " ")}
-                          </span>
-                        ) : (
-                          <span className="muted">No run</span>
-                        )}
-                      </td>
-                      <td className="admin-row-actions-cell">
-                        {(run || canRevoke) && (
-                          <>
-                            <button
-                              type="button"
-                              className="admin-row-actions-trigger"
-                              popoverTarget={menuId}
-                              aria-label={`Enrollment actions for ${enrollment.user.name}${run ? ` in ${run.revision.title}` : ""}`}
-                            >
-                              Actions{" "}
-                              <ChevronDown size={14} aria-hidden="true" />
-                            </button>
-                            <div
-                              key={enrollment.status}
-                              id={menuId}
-                              popover="auto"
-                              className="admin-row-actions-popover"
-                            >
-                              {run && (
-                                <Link
-                                  className="admin-row-action-item"
-                                  href={`/admin?tab=progress&run=${run.id}`}
-                                >
-                                  Progress &amp; grade
-                                </Link>
-                              )}
-                              {canRevoke && (
-                                <RevokeEnrollment id={enrollment.id} />
-                              )}
-                            </div>
-                          </>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {tab === "activity" && (
-          <div>
-            <form action="/admin" className="row">
-              <input type="hidden" name="tab" value="activity" />
+          <>
+            <Form
+              action="/admin"
+              scroll={false}
+              className="admin-user-search admin-enrollment-filters"
+              aria-label="Filter enrollments"
+              key={JSON.stringify([
+                enrollmentQuery,
+                enrollmentCourseId,
+                enrollmentStatus,
+              ])}
+            >
+              <input type="hidden" name="tab" value="enrollments" />
               <label>
-                Account email or ID{" "}
+                Student
                 <input
-                  name="account"
-                  defaultValue={accountFilter}
+                  type="search"
+                  name="enrollmentSearch"
+                  defaultValue={enrollmentQuery}
+                  placeholder="Name or email"
                   maxLength={254}
                 />
               </label>
-              <button className="outline-button small-button">Filter</button>
-              {accountFilter && <Link href="/admin?tab=activity">Clear</Link>}
-            </form>
+              <label>
+                Course
+                <select
+                  name="enrollmentCourse"
+                  defaultValue={enrollmentCourseId}
+                >
+                  <option value="">All courses</option>
+                  {supportCourses.map((course) => (
+                    <option key={course.id} value={course.id}>
+                      {course.revisions[0]?.title ?? course.slug}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Access
+                <select name="enrollmentAccess" defaultValue={enrollmentStatus}>
+                  <option value="">All statuses</option>
+                  <option value="ACTIVE">Active</option>
+                  <option value="EXPIRED">Expired</option>
+                  <option value="REVOKED">Revoked</option>
+                </select>
+              </label>
+              <button type="submit" className="button small-button">
+                Apply filters
+              </button>
+              {hasEnrollmentFilters && (
+                <Link
+                  href="/admin?tab=enrollments"
+                  scroll={false}
+                  className="admin-user-search-clear"
+                >
+                  Clear all
+                </Link>
+              )}
+            </Form>
             <div className="table-wrap">
-              <table>
+              <table className="admin-enrollment-table">
                 <thead>
                   <tr>
-                    <th>Action</th>
-                    <th>Actor</th>
-                    <th>Affected account</th>
-                    <th>Record</th>
-                    <th>Details</th>
-                    <th>Time</th>
+                    <th>Student</th>
+                    <th>Course</th>
+                    <th>Access</th>
+                    <th>Outcome</th>
+                    <th className="admin-row-actions-cell">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {!logs.length && (
+                  {enrollments.length === 0 && (
                     <tr>
-                      <td colSpan={6}>No activity found.</td>
+                      <td colSpan={5}>
+                        {hasEnrollmentFilters
+                          ? "No enrollments match these filters."
+                          : "No enrollments yet."}
+                      </td>
                     </tr>
                   )}
-                  {logs.slice(0, 50).map((l) => (
-                    <tr key={l.id}>
-                      <td>{l.action.replaceAll("_", " ")}</td>
-                      <td>{accountEmails.get(l.actorId) ?? l.actorId}</td>
-                      <td>
-                        {l.subjectId
-                          ? (accountEmails.get(l.subjectId) ?? l.subjectId)
-                          : "?"}
-                      </td>
-                      <td className="small">{l.targetId}</td>
-                      <td>{l.detail ?? "—"}</td>
-                      <td>
-                        {l.createdAt.toLocaleString("en-PH", {
-                          timeZone: "Asia/Manila",
-                        })}
-                      </td>
-                    </tr>
-                  ))}
+                  {enrollments.map((enrollment) => {
+                    const run = enrollment.runs[0];
+                    const menuId = `enrollment-actions-${enrollment.id}`;
+                    const canRevoke = enrollment.status === "ACTIVE";
+                    const access =
+                      canRevoke &&
+                      enrollment.expiresAt &&
+                      enrollment.expiresAt <= now
+                        ? "EXPIRED"
+                        : enrollment.status;
+                    return (
+                      <tr key={enrollment.id}>
+                        <td>
+                          <strong>{enrollment.user.name}</strong>
+                          <small>{enrollment.user.email}</small>
+                        </td>
+                        <td className="admin-enrollment-course">
+                          {run?.revision.title ?? "—"}
+                        </td>
+                        <td>
+                          <span
+                            className="admin-enrollment-status"
+                            data-status={access}
+                          >
+                            {access.toLowerCase().replaceAll("_", " ")}
+                          </span>
+                        </td>
+                        <td>
+                          {run ? (
+                            <span
+                              className="admin-enrollment-status"
+                              data-status={run.status}
+                            >
+                              {run.status.toLowerCase().replaceAll("_", " ")}
+                            </span>
+                          ) : (
+                            <span className="muted">No run</span>
+                          )}
+                        </td>
+                        <td className="admin-row-actions-cell">
+                          {(run || canRevoke) && (
+                            <>
+                              <button
+                                type="button"
+                                className="admin-row-actions-trigger"
+                                popoverTarget={menuId}
+                                aria-label={`Enrollment actions for ${enrollment.user.name}${run ? ` in ${run.revision.title}` : ""}`}
+                              >
+                                Actions{" "}
+                                <ChevronDown size={14} aria-hidden="true" />
+                              </button>
+                              <div
+                                key={enrollment.status}
+                                id={menuId}
+                                popover="auto"
+                                className="admin-row-actions-popover"
+                              >
+                                {run && (
+                                  <Link
+                                    className="admin-row-action-item"
+                                    href={`/admin?tab=progress&run=${run.id}`}
+                                  >
+                                    Progress &amp; grade
+                                  </Link>
+                                )}
+                                {canRevoke && (
+                                  <RevokeEnrollment id={enrollment.id} />
+                                )}
+                              </div>
+                            </>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
-            <div className="row">
-              {activityPageNumber > 1 && (
-                <Link href={activityUrl(activityPageNumber - 1)}>Previous</Link>
-              )}
-              {logs.length > 50 && (
-                <Link href={activityUrl(activityPageNumber + 1)}>Next</Link>
-              )}
-            </div>
-          </div>
+          </>
+        )}
+        {tab === "activity" && (
+          <AdminActivityLog
+            logs={logs}
+            accountEmails={accountEmails}
+            accountFilter={accountFilter}
+            page={activityPageNumber}
+          />
         )}
       </div>
     </div>

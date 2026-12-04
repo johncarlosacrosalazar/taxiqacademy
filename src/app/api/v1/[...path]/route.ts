@@ -21,6 +21,8 @@ import {
 } from "@/server/import-learnpress";
 import { startCheckout } from "@/server/checkout";
 import { changeUserDeletion } from "@/server/user-deletion";
+import { saveStripeSettings, stripeSettingsSchema } from "@/server/payment-settings";
+import { couponInputSchema, createAcademyCoupon, deactivateAcademyCoupon, promotionIdSchema } from "@/server/coupons";
 type Context = { params: Promise<{ path: string[] }> };
 const answersSchema = z.record(
   z.string().max(100),
@@ -84,6 +86,19 @@ async function handle(request: NextRequest, context: Context) {
     if (raw.length > 1_000_000)
       throw new AppError(413, "Request is too large.");
     const body = raw ? JSON.parse(raw) : {};
+    if (request.method === "POST" && area === "coupons") {
+      requireRole(user, "ADMIN");
+      if (path.length === 1)
+        return NextResponse.json(await createAcademyCoupon(user.id, couponInputSchema.parse(body)), { status: 201 });
+      if (path.length === 3 && action === "deactivate")
+        return NextResponse.json(await deactivateAcademyCoupon(user.id, promotionIdSchema.parse(id)));
+      throw new AppError(404, "Unknown coupon action.");
+    }
+    if (request.method === "POST" && area === "settings" && id === "stripe" && path.length === 2) {
+      requireRole(user, "ADMIN");
+      await saveStripeSettings(user.id, stripeSettingsSchema.parse(body));
+      return NextResponse.json({ ok: true });
+    }
     if (
       request.method === "POST" &&
       area === "users" &&

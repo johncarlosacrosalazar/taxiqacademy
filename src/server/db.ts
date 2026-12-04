@@ -5,7 +5,7 @@ const globalDb = globalThis as unknown as {
   academyDbSchemaVersion?: number;
 };
 // Refresh the cached client after Prisma schema changes.
-const schemaVersion = 7;
+const schemaVersion = 10;
 if (globalDb.academyDb && globalDb.academyDbSchemaVersion !== schemaVersion) {
   void globalDb.academyDb.$disconnect();
   globalDb.academyDb = undefined;

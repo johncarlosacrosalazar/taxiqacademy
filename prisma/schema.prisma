@@ -116,6 +116,15 @@ model CourseRevision {
   @@unique([courseId, version])
   @@index([category, state])
 }
+model StripeSettings {
+  id String @id
+  mode String
+  allowPromotionCodes Boolean @default(false)
+  secretKey String?
+  webhookSecret String?
+  updatedAt DateTime @updatedAt
+}
+
 model CourseCheckout {
   id String @id @default(cuid())
   userId String
@@ -124,9 +133,11 @@ model CourseCheckout {
   revisionId String
   revision CourseRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
   amountCents Int
+  allowPromotionCodes Boolean @default(false)
   provider String
   status String @default("PENDING")
   stripeSessionId String? @unique
+  stripeProductId String?
   runId String?
   expiresAt DateTime
   createdAt DateTime @default(now())

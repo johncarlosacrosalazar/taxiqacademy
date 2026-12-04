@@ -39,7 +39,7 @@ export default async function CourseDetail({
   const items = parseCurriculum(r.curriculum);
   const user = await getUser();
   const settings = readCourseSettings(r.settings);
-  const mode = paymentMode();
+  const mode = await paymentMode();
   const enrollment = user
     ? await db.enrollment.findUnique({
         where: { userId_courseId: { userId: user.id, courseId: course.id } },

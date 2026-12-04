@@ -91,14 +91,26 @@ course. Published prices are attached to the course revision.
   and run `npm.cmd run dev`. Sign in as a learner and select **Simulate
   payment** on a paid course. No card details are requested or money charged.
   Keep simulated purchases in a development database.
-- For Stripe, set `PAYMENTS_MODE=stripe`, `STRIPE_SECRET_KEY`, and
-  `STRIPE_WEBHOOK_SECRET`. Set `BETTER_AUTH_URL` to the site's public HTTPS
+- Configure Stripe credentials and enable checkout in **Admin → Settings**,
+  or supply `PAYMENTS_MODE=stripe`, `STRIPE_SECRET_KEY`, and
+  `STRIPE_WEBHOOK_SECRET` in the hosting environment. Saved credentials take
+  precedence and are encrypted using the app's `BETTER_AUTH_SECRET`.
+  Re-enter stored credentials if that secret changes.
+  Set `BETTER_AUTH_URL` to the site's public HTTPS
   origin and configure a Stripe webhook at `/api/payments/stripe` for
   `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
   and `checkout.session.expired`. Stripe test keys work in development.
   Production requires a live key. Stripe Checkout accepts card payments in USD.
-- Use `PAYMENTS_MODE=off` to disable new paid checkouts. Finish or expire
-  existing Stripe sessions before switching modes.
+- Turn on **Allow coupon codes** in Admin settings to accept Stripe promotion
+  codes on new checkout sessions. Use **Admin → Coupons** to create and
+  deactivate codes. A coupon can apply to all courses or a selected published
+  course. Course-specific coupons use a stable product in Stripe. If you use
+  a restricted API key, grant access to Coupons, Promotion Codes, and Products
+  in addition to Checkout Sessions.
+- Select **Disable new paid checkouts** in Admin settings to pause checkout
+  while Stripe webhooks continue settling existing sessions. If the app uses
+  the hosting payment mode, `PAYMENTS_MODE=off` has the same effect.
+  Finish or expire existing Stripe sessions before switching Stripe accounts.
 
 ## Local email
 

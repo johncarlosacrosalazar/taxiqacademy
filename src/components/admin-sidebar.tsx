@@ -15,6 +15,7 @@ import {
   X,
   Settings2,
   ChartNoAxesCombined,
+  TicketPercent,
 } from "lucide-react";
 
 const sections = [
@@ -24,6 +25,8 @@ const sections = [
   { id: "enrollments", label: "Enrollments", icon: GraduationCap },
   { id: "progress", label: "Progress & grades", icon: ChartNoAxesCombined },
   { id: "activity", label: "Activity log", icon: Activity },
+  { id: "coupons", label: "Coupons", icon: TicketPercent },
+  { id: "settings", label: "Settings", icon: Settings2 },
 ];
 
 export function AdminSidebar({

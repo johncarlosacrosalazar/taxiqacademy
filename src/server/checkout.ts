@@ -6,46 +6,40 @@ import { AppError } from "./access";
 import { db } from "./db";
 import { checkEnrollmentCapacity, createEnrollment } from "./enrollment";
 import { getOriginConfig } from "./origins";
+import { getPaymentSettings } from "./payment-settings";
+import {
+  courseStripeProductId,
+  ensureCourseStripeProduct,
+  stripeClient,
+} from "./stripe-client";
 import { lock } from "./services";
 
-export function paymentMode() {
-  if (process.env.PAYMENTS_MODE === "demo") return "mock";
-  if (
-    process.env.PAYMENTS_MODE === "mock" &&
-    process.env.NODE_ENV === "development" &&
-    ["localhost", "127.0.0.1", "[::1]"].includes(
-      new URL(getOriginConfig().baseURL).hostname,
-    )
-  )
-    return "mock";
-  if (
-    process.env.PAYMENTS_MODE === "stripe" &&
-    process.env.STRIPE_WEBHOOK_SECRET
-  ) {
-    const key = process.env.STRIPE_SECRET_KEY ?? "";
-    if (/^(sk|rk)_live_/.test(key)) return "stripe";
-    if (process.env.NODE_ENV !== "production" && /^(sk|rk)_test_/.test(key))
-      return "stripe";
-  }
-  return "off";
+export async function paymentMode() {
+  return (await getPaymentSettings()).checkoutMode;
 }
 
-function stripeClient() {
-  const key = process.env.STRIPE_SECRET_KEY;
-  if (!key) throw new AppError(503, "Stripe is not configured.");
-  return new Stripe(key, { maxNetworkRetries: 2, timeout: 10000 });
-}
-
-const stripeIsLive = () =>
-  /^(sk|rk)_live_/.test(process.env.STRIPE_SECRET_KEY ?? "");
 const stripeProvider = (live: boolean) => (live ? "STRIPE" : "STRIPE_TEST");
+
+function checkoutComplete(session: Stripe.Checkout.Session) {
+  return (
+    session.status === "complete" &&
+    (session.payment_status === "paid" ||
+      (session.amount_total === 0 &&
+        session.payment_status === "no_payment_required"))
+  );
+}
 
 export async function startCheckout(
   user: User,
   courseId: string,
   simulate: boolean,
 ) {
-  const mode = paymentMode();
+  const {
+    checkoutMode: mode,
+    secretKey,
+    live,
+    allowPromotionCodes,
+  } = await getPaymentSettings();
   if (mode === "off")
     throw new AppError(503, "Online payments are currently unavailable.");
   if (simulate !== (mode === "mock"))
@@ -53,7 +47,7 @@ export async function startCheckout(
       409,
       "Payment mode changed. Reload this course and try again.",
     );
-  const provider = mode === "mock" ? "MOCK" : stripeProvider(stripeIsLive());
+  const provider = mode === "mock" ? "MOCK" : stripeProvider(live);
 
   const result = await db.$transaction(async (tx) => {
     await lock(tx, courseId);
@@ -110,6 +104,11 @@ export async function startCheckout(
         courseId,
         revisionId: revision.id,
         amountCents: priceCents,
+        allowPromotionCodes: mode === "stripe" && allowPromotionCodes,
+        stripeProductId:
+          mode === "stripe" && allowPromotionCodes
+            ? courseStripeProductId(courseId)
+            : null,
         provider,
         expiresAt: new Date(Math.floor(Date.now() / 1000) * 1000 + 60 * 60_000),
       },
@@ -137,16 +136,23 @@ export async function startCheckout(
   if (!result.order) return { runId: result.runId };
 
   const { order, slug } = result;
-  const stripe = stripeClient();
+  const stripe = stripeClient(secretKey);
   const page = `${getOriginConfig().baseURL}/courses/${slug}`;
   let session: Stripe.Checkout.Session;
   if (order.stripeSessionId) {
     session = await stripe.checkout.sessions.retrieve(order.stripeSessionId);
   } else {
     try {
+      if (order.stripeProductId)
+        await ensureCourseStripeProduct(
+          stripe,
+          order.stripeProductId,
+          order.revision.title,
+        );
       session = await stripe.checkout.sessions.create(
         {
           mode: "payment",
+          ...(order.allowPromotionCodes ? { allow_promotion_codes: true } : {}),
           allowed_payment_method_types: ["card"],
           expires_at: Math.floor(order.expiresAt.getTime() / 1000),
           success_url: page + "?checkout=returned",
@@ -160,7 +166,9 @@ export async function startCheckout(
               price_data: {
                 currency: "usd",
                 unit_amount: order.amountCents,
-                product_data: { name: order.revision.title },
+                ...(order.stripeProductId
+                  ? { product: order.stripeProductId }
+                  : { product_data: { name: order.revision.title } }),
               },
             },
           ],
@@ -198,7 +206,7 @@ export async function startCheckout(
     await settleStripeSession(session, true);
     throw new AppError(409, "The checkout expired. Start a new checkout.");
   }
-  if (session.status === "complete" && session.payment_status === "paid") {
+  if (checkoutComplete(session)) {
     await settleStripeSession(session, false);
     const paid = await db.courseCheckout.findUnique({
       where: { id: order.id },
@@ -221,13 +229,19 @@ async function settleStripeSession(
   if (!id || session.client_reference_id !== id) return;
   const order = await db.courseCheckout.findUnique({ where: { id } });
   if (!order || order.provider !== stripeProvider(session.livemode)) return;
+  const discount = session.total_details?.amount_discount ?? 0;
+  const validAmount = order.allowPromotionCodes
+    ? session.amount_subtotal === order.amountCents &&
+      Number.isSafeInteger(discount) &&
+      discount >= 0 &&
+      discount <= order.amountCents &&
+      session.amount_total === order.amountCents - discount
+    : session.amount_total === order.amountCents;
   if (
     session.mode !== "payment" ||
-    session.amount_total !== order.amountCents ||
+    !validAmount ||
     session.currency !== "usd" ||
-    (expired
-      ? session.status !== "expired"
-      : session.status !== "complete" || session.payment_status !== "paid")
+    (expired ? session.status !== "expired" : !checkoutComplete(session))
   )
     return;
 
@@ -275,16 +289,20 @@ async function settleStripeSession(
 }
 
 export async function handleStripeEvent(payload: Buffer, signature: string) {
-  const secret = process.env.STRIPE_WEBHOOK_SECRET;
-  if (!process.env.STRIPE_SECRET_KEY || !secret)
+  const { secretKey, webhookSecret, live } = await getPaymentSettings();
+  if (!secretKey || !webhookSecret)
     throw new AppError(503, "Stripe is not configured.");
   let event: Stripe.Event;
   try {
-    event = stripeClient().webhooks.constructEvent(payload, signature, secret);
+    event = stripeClient(secretKey).webhooks.constructEvent(
+      payload,
+      signature,
+      webhookSecret,
+    );
   } catch {
     throw new AppError(400, "Invalid Stripe webhook signature.");
   }
-  if (event.livemode !== stripeIsLive()) return;
+  if (event.livemode !== live) return;
   if (!event.livemode && process.env.NODE_ENV === "production") return;
   if (
     event.type === "checkout.session.completed" ||
