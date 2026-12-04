@@ -1,8 +1,69 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
+import nodemailer from "nodemailer";
 import type { MailStatus } from "@/generated/prisma/client";
 import { db } from "./db";
+
+async function sendSmtpMail(to: string, subject: string, text: string) {
+  const host = process.env.SMTP_HOST?.trim();
+  const user = process.env.SMTP_USER?.trim();
+  const pass = process.env.SMTP_PASSWORD;
+  const port = Number(process.env.SMTP_PORT || "465");
+  if (!host || !user || !pass)
+    throw new Error("SMTP requires SMTP_HOST, SMTP_USER, and SMTP_PASSWORD.");
+  if (!Number.isInteger(port) || port < 1 || port > 65535)
+    throw new Error("SMTP_PORT must be a valid port number.");
+
+  const transport = nodemailer.createTransport({
+    host,
+    port,
+    secure: port === 465,
+    requireTLS: port !== 465,
+    auth: { user, pass },
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 15_000,
+  });
+  let accepted: unknown[];
+  try {
+    const result = await transport.sendMail({
+      from: process.env.MAIL_FROM?.trim() || user,
+      to,
+      subject,
+      text,
+    });
+    accepted = result.accepted;
+  } catch (error) {
+    const code =
+      error && typeof error === "object" && "code" in error
+        ? error.code
+        : undefined;
+    if (code === "EAUTH")
+      throw new Error(
+        "SMTP authentication failed. Check the mailbox username and password.",
+      );
+    if (code === "ETIMEDOUT")
+      throw new Error(
+        "The SMTP connection or send timed out. Acceptance is unknown.",
+      );
+    if (code === "ETLS")
+      throw new Error("SMTP TLS negotiation failed. Check the host and port.");
+    if (code === "ECONNECTION" || code === "ESOCKET" || code === "EDNS")
+      throw new Error(
+        "Could not connect to the SMTP host. Check the host, port, and outbound access.",
+      );
+    if (code === "EENVELOPE")
+      throw new Error(
+        "The SMTP server rejected the sender or recipient address.",
+      );
+    throw new Error(
+      "The SMTP server did not confirm acceptance of the message.",
+    );
+  }
+  if (accepted.length === 0)
+    throw new Error("The SMTP server did not accept the recipient.");
+}
 
 export async function sendMail(
   to: string,
@@ -12,6 +73,7 @@ export async function sendMail(
 ) {
   const local =
     process.env.MAIL_MODE === "local" && process.env.NODE_ENV !== "production";
+  const smtp = process.env.MAIL_MODE === "smtp";
   let eventId: string | undefined;
   try {
     const event = await db.mailEvent.create({
@@ -50,6 +112,11 @@ export async function sendMail(
       await recordResult("LOCAL");
       return;
     }
+    if (smtp) {
+      await sendSmtpMail(to, subject, text);
+      await recordResult("ACCEPTED");
+      return;
+    }
     if (!process.env.MAIL_API_URL || !process.env.MAIL_API_KEY) {
       failure = "Email delivery is not configured.";
       throw new Error(failure);
@@ -74,7 +141,8 @@ export async function sendMail(
     }
     await recordResult("ACCEPTED");
   } catch (error) {
-    if (error instanceof Error && error.name === "TimeoutError")
+    if (smtp && error instanceof Error) failure = error.message;
+    else if (error instanceof Error && error.name === "TimeoutError")
       failure = "The email provider request timed out. Acceptance is unknown.";
     await recordResult("FAILED", failure);
     throw error;

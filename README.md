@@ -116,7 +116,15 @@ course. Published prices are attached to the course revision.
 
 With `MAIL_MODE=local` in development, verification and password-reset messages are JSON files in `.local/mail`. Open the relevant file and follow its link. No emails are sent externally in this mode.
 
-For deployed email delivery, set `MAIL_API_URL`, `MAIL_API_KEY`, and `MAIL_FROM` for a provider whose endpoint accepts `{from,to,subject,text}` with Bearer authentication (or replace `src/server/mail.ts` with the selected provider adapter). Local file delivery is explicitly disabled when `NODE_ENV=production`. Enrollment/completion notification templates and durable delivery jobs are still a later milestone.
+For SMTP delivery, set `MAIL_MODE=smtp`, `SMTP_HOST`, `SMTP_PORT`,
+`SMTP_USER`, and `SMTP_PASSWORD` in the hosting environment. Set `MAIL_FROM`
+to a sender allowed by the mailbox provider, or leave it empty to use
+`SMTP_USER`. Port 465 uses TLS from connection start. Other ports require
+STARTTLS. The deployment needs outbound access to the configured SMTP port.
+
+For HTTP delivery, set `MAIL_API_URL`, `MAIL_API_KEY`, and `MAIL_FROM` for
+a provider whose endpoint accepts `{from,to,subject,text}` with Bearer
+authentication. Local file delivery is disabled in production.
 
 ## Verification
 
