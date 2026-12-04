@@ -82,6 +82,7 @@ export const auth = betterAuth({
         user.email,
         "Reset your TAX IQ ACADEMY password",
         `Reset your password: ${url}`,
+        user.id,
       ),
     onPasswordReset: async ({ user }) =>
       recordAuthActivity(user.id, "PASSWORD_RESET"),
@@ -97,6 +98,7 @@ export const auth = betterAuth({
         user.email,
         "Verify your TAX IQ ACADEMY account",
         `Verify your email: ${url}`,
+        user.id,
       ),
   },
   rateLimit: { enabled: true, window: 60, max: 30 },

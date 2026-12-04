@@ -23,12 +23,18 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { AdminActivityLog } from "@/components/admin-activity-log";
+import { AdminMailLog } from "@/components/admin-mail-log";
 import { AdminUserSearch } from "@/components/admin-user-search";
 import { StripeSettingsForm } from "@/components/stripe-settings-form";
 import { AdminCoupons } from "@/components/admin-coupons";
 import { getPaymentSettings } from "@/server/payment-settings";
 import { getOriginConfig } from "@/server/origins";
 const sections = {
+  mail: {
+    title: "Mail log",
+    description:
+      "Review email send attempts and delivery errors across the academy.",
+  },
   coupons: {
     title: "Coupons",
     description:
@@ -82,6 +88,9 @@ export default async function Admin({
       enrollmentSearch?: string;
       enrollmentCourse?: string;
       enrollmentAccess?: string;
+      recipient?: string;
+      mailStatus?: string;
+      mailPage?: string;
     } & ProgressFilters
   >;
 }) {
@@ -97,6 +106,9 @@ export default async function Admin({
     enrollmentSearch,
     enrollmentCourse,
     enrollmentAccess,
+    recipient,
+    mailStatus,
+    mailPage,
     ...progressFilters
   } = await searchParams;
   const tab =
@@ -104,6 +116,27 @@ export default async function Admin({
       ? (requestedTab as keyof typeof sections)
       : "courses";
   const section = sections[tab];
+  if (tab === "mail") {
+    const pending = await db.instructorApplication.count({
+      where: { status: "PENDING" },
+    });
+    return (
+      <div className="admin-shell">
+        <AdminSidebar active={tab} pending={pending} name={user.name} />
+        <div className="admin-content">
+          <PageHeading
+            title={section.title}
+            description={section.description}
+          />
+          <AdminMailLog
+            recipient={recipient}
+            status={mailStatus}
+            page={mailPage}
+          />
+        </div>
+      </div>
+    );
+  }
   if (tab === "coupons") {
     const pending = await db.instructorApplication.count({
       where: { status: "PENDING" },

@@ -18,6 +18,7 @@ model User {
   roles String[] @default(["STUDENT"])
   sessions Session[]
   impersonationSessions Session[] @relation("Impersonator")
+  mailEvents MailEvent[]
   accounts Account[]
   courses Course[]
   enrollments Enrollment[]
@@ -116,6 +117,28 @@ model CourseRevision {
   @@unique([courseId, version])
   @@index([category, state])
 }
+enum MailStatus {
+  PENDING
+  ACCEPTED
+  FAILED
+  LOCAL
+}
+
+model MailEvent {
+  id String @id @default(cuid())
+  userId String?
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recipient String
+  subject String
+  status MailStatus @default(PENDING)
+  detail String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([createdAt, id])
+  @@index([status, createdAt])
+}
+
 model StripeSettings {
   id String @id
   mode String
