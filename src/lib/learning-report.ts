@@ -61,27 +61,31 @@ export function summarizeLearning(run: ReportRun) {
       };
     });
   const requiredLessons = lessons.filter((l) => l.required);
+  const lessonsOnly = run.revision.evaluation === "LESSONS_ONLY";
   const finalQuiz = run.revision.evaluation === "FINAL_QUIZ";
   const settings = readCourseSettings(run.revision.settings);
   const requiredQuizzes = quizzes.filter(
-    (q) => q.required && (!finalQuiz || q.id === settings.finalQuizId),
+    (q) =>
+      !lessonsOnly &&
+      q.required &&
+      (!finalQuiz || q.id === settings.finalQuizId),
   );
   const lessonCount = requiredLessons.filter((l) => l.completed).length;
-  const quizPassCount = requiredQuizzes.filter((q) => q.passed).length;
-  const quizSubmittedCount = requiredQuizzes.filter(
-    (q) => q.bestScore !== null,
+  const quizProgressLabel =
+    run.revision.evaluation === "QUIZ_AVERAGE" || finalQuiz
+      ? "submitted"
+      : "passed";
+  const quizProgressCount = requiredQuizzes.filter((q) =>
+    quizProgressLabel === "submitted" ? q.bestScore !== null : q.passed,
   ).length;
-  let total = requiredLessons.length + requiredQuizzes.length;
-  let done = lessonCount + quizPassCount;
-  if (run.revision.evaluation === "LESSONS_ONLY") {
-    total = requiredLessons.length;
-    done = lessonCount;
-  } else if (run.revision.evaluation === "QUIZ_AVERAGE" || finalQuiz) {
-    total = requiredQuizzes.length;
-    done = quizSubmittedCount;
-  }
-  const graded =
-    run.revision.evaluation !== "LESSONS_ONLY" && requiredQuizzes.length > 0;
+  const total = requiredLessons.length + requiredQuizzes.length;
+  const done = lessonCount + quizProgressCount;
+  const percent = completed
+    ? 100
+    : total
+      ? Math.round((done / total) * 100)
+      : 0;
+  const graded = requiredQuizzes.length > 0;
   const scoresReady = requiredQuizzes.every((q) => q.bestScore !== null);
   const weight = requiredQuizzes.reduce((sum, q) => sum + q.weight, 0);
   const score =
@@ -105,14 +109,15 @@ export function summarizeLearning(run: ReportRun) {
     completed,
     status,
     graded,
-    percent: total ? Math.round((done / total) * 100) : 0,
+    percent,
     done,
     total,
     lessons,
     quizzes,
     lessonCount,
     lessonTotal: requiredLessons.length,
-    quizPassCount,
+    quizProgressCount,
+    quizProgressLabel,
     quizTotal: requiredQuizzes.length,
     currentGrade: score,
     finalGrade: completed ? score : null,

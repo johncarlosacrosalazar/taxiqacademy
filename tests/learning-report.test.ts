@@ -123,6 +123,7 @@ test("quiz-average activity progress does not claim completion below the passing
   const report = summarizeLearning({
     ...original,
     revision: { ...original.revision, evaluation: "QUIZ_AVERAGE" },
+    progress: [{ itemId: "lesson", completedAt: early }],
     attempts: [attempt("quiz", 100), attempt("quiz2", 50)],
   });
   assert.equal(report.percent, 100);
@@ -151,6 +152,29 @@ test("final-quiz reporting ignores other quizzes and reflects the selected quiz 
   });
   assert.equal(report.finalGrade, 75);
   assert.equal(report.percent, 100);
-  assert.equal(report.total, 1);
+  assert.equal(report.total, 2);
   assert.equal(report.status, "Completed");
+});
+
+test("final-quiz course progress includes lessons before a quiz is submitted", () => {
+  const original = run();
+  const lessons = Array.from({ length: 17 }, (_, index) => ({
+    ...lesson,
+    id: `lesson-${index}`,
+  }));
+  const report = summarizeLearning({
+    ...original,
+    revision: {
+      ...original.revision,
+      curriculum: [...lessons, quiz("final", 1)],
+      evaluation: "FINAL_QUIZ",
+      settings: { finalQuizId: "final" },
+    },
+    progress: lessons
+      .slice(0, 3)
+      .map(({ id }) => ({ itemId: id, completedAt: early })),
+  });
+  assert.equal(report.percent, 17);
+  assert.equal(report.lessonCount, 3);
+  assert.equal(report.gradeLabel, "Pending completion");
 });

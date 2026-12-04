@@ -71,8 +71,14 @@ export default async function Students({
                     <td>
                       <strong>{report.percent}%</strong>
                       <small>
-                        {report.lessonCount}/{report.lessonTotal} lessons ·{" "}
-                        {report.quizPassCount}/{report.quizTotal} quizzes passed
+                        {report.lessonCount}/{report.lessonTotal} lessons
+                        {report.quizTotal > 0 && (
+                          <>
+                            {" "}
+                            · {report.quizProgressCount}/{report.quizTotal}{" "}
+                            quizzes {report.quizProgressLabel}
+                          </>
+                        )}
                       </small>
                     </td>
                     <td>{report.gradeLabel}</td>

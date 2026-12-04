@@ -283,7 +283,7 @@ test("role-separated authoring, publishing, enrollment, quiz grading and course 
           },
         );
         assert.equal(activity.status, 200);
-        assert.match(await activity.text(), /LESSON COMPLETED/);
+        assert.match(await activity.text(), /Lesson completed/);
         const certificateUrl = `${base}/certificates/${runId}`;
         const certificate = await fetch(certificateUrl, {
           headers: { Cookie: student },
@@ -520,6 +520,7 @@ test("role-separated authoring, publishing, enrollment, quiz grading and course 
           tags: ["Integration settings"],
           featured: true,
           enrollmentOpen: false,
+          sequentialRelease: false,
           finalQuizId: "quiz",
           information: {
             fieldOfStudy: "Federal Tax Law Topics",

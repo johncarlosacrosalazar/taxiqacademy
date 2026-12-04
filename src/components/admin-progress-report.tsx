@@ -134,7 +134,9 @@ export async function AdminProgressReport({
               <span>Progress</span>
               <strong>{report.percent}%</strong>
               <small>
-                {report.done} / {report.total} required activities
+                {report.completed && report.done < report.total
+                  ? "Passing rule met"
+                  : `${report.done} / ${report.total} tracked activities`}
               </small>
             </div>
             <div>
@@ -414,9 +416,14 @@ export async function AdminProgressReport({
                           aria-label={`${run.enrollment.user.name}: ${run.revision.title} progress`}
                         />
                         <small>
-                          {report.lessonCount}/{report.lessonTotal} lessons ·{" "}
-                          {report.quizPassCount}/{report.quizTotal} quizzes
-                          passed
+                          {report.lessonCount}/{report.lessonTotal} lessons
+                          {report.quizTotal > 0 && (
+                            <>
+                              {" "}
+                              · {report.quizProgressCount}/{report.quizTotal}{" "}
+                              quizzes {report.quizProgressLabel}
+                            </>
+                          )}
                         </small>
                       </div>
                     </td>
