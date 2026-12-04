@@ -139,6 +139,17 @@ model MailEvent {
   @@index([status, createdAt])
 }
 
+model SmtpSettings {
+  id String @id
+  enabled Boolean @default(false)
+  host String
+  port Int
+  username String
+  password String
+  fromAddress String
+  updatedAt DateTime @updatedAt
+}
+
 model StripeSettings {
   id String @id
   mode String

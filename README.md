@@ -116,7 +116,12 @@ course. Published prices are attached to the course revision.
 
 With `MAIL_MODE=local` in development, verification and password-reset messages are JSON files in `.local/mail`. Open the relevant file and follow its link. No emails are sent externally in this mode.
 
-For SMTP delivery, set `MAIL_MODE=smtp`, `SMTP_HOST`, `SMTP_PORT`,
+For SMTP delivery, configure **Admin → Settings → SMTP email** and enable
+the saved settings. The password is encrypted using `BETTER_AUTH_SECRET`.
+Re-enter the password if that secret changes. With saved settings disabled,
+the app uses the hosting environment.
+
+For SMTP through the hosting environment, set `MAIL_MODE=smtp`, `SMTP_HOST`, `SMTP_PORT`,
 `SMTP_USER`, and `SMTP_PASSWORD` in the hosting environment. Set `MAIL_FROM`
 to a sender allowed by the mailbox provider, or leave it empty to use
 `SMTP_USER`. Port 465 uses TLS from connection start. Other ports require

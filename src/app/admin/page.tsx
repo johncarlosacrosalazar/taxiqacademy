@@ -26,6 +26,8 @@ import { AdminActivityLog } from "@/components/admin-activity-log";
 import { AdminMailLog } from "@/components/admin-mail-log";
 import { AdminUserSearch } from "@/components/admin-user-search";
 import { StripeSettingsForm } from "@/components/stripe-settings-form";
+import { SmtpSettingsForm } from "@/components/smtp-settings-form";
+import { getSavedSmtpSettings } from "@/server/smtp-settings";
 import { AdminCoupons } from "@/components/admin-coupons";
 import { getPaymentSettings } from "@/server/payment-settings";
 import { getOriginConfig } from "@/server/origins";
@@ -42,7 +44,7 @@ const sections = {
   },
   settings: {
     title: "Settings",
-    description: "Configure how your academy accepts course payments.",
+    description: "Configure course payments and site email.",
   },
   courses: {
     title: "Courses",
@@ -155,10 +157,11 @@ export default async function Admin({
     );
   }
   if (tab === "settings") {
-    const config = await getPaymentSettings();
-    const pending = await db.instructorApplication.count({
-      where: { status: "PENDING" },
-    });
+    const [config, smtp, pending] = await Promise.all([
+      getPaymentSettings(),
+      getSavedSmtpSettings(),
+      db.instructorApplication.count({ where: { status: "PENDING" } }),
+    ]);
     const checkoutLabel =
       config.checkoutMode === "stripe"
         ? config.live
@@ -175,14 +178,26 @@ export default async function Admin({
             title={section.title}
             description={section.description}
           />
-          <StripeSettingsForm
-            mode={config.mode}
-            checkoutLabel={checkoutLabel}
-            hasApiKey={Boolean(config.secretKey)}
-            hasWebhookSecret={Boolean(config.webhookSecret)}
-            allowPromotionCodes={config.allowPromotionCodes}
-            webhookUrl={`${getOriginConfig().baseURL}/api/payments/stripe`}
-          />
+          <div className="stack">
+            <StripeSettingsForm
+              mode={config.mode}
+              checkoutLabel={checkoutLabel}
+              hasApiKey={Boolean(config.secretKey)}
+              hasWebhookSecret={Boolean(config.webhookSecret)}
+              allowPromotionCodes={config.allowPromotionCodes}
+              webhookUrl={`${getOriginConfig().baseURL}/api/payments/stripe`}
+            />
+            <SmtpSettingsForm
+              settings={{
+                enabled: smtp?.enabled ?? false,
+                host: smtp?.host ?? process.env.SMTP_HOST ?? "",
+                port: smtp?.port ?? (Number(process.env.SMTP_PORT) || 465),
+                username: smtp?.username ?? process.env.SMTP_USER ?? "",
+                fromAddress: smtp?.fromAddress ?? "",
+                hasPassword: Boolean(smtp?.password),
+              }}
+            />
+          </div>
         </div>
       </div>
     );

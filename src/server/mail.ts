@@ -4,12 +4,20 @@ import path from "node:path";
 import nodemailer from "nodemailer";
 import type { MailStatus } from "@/generated/prisma/client";
 import { db } from "./db";
+import { getSavedSmtpSettings, smtpPassword } from "./smtp-settings";
 
-async function sendSmtpMail(to: string, subject: string, text: string) {
-  const host = process.env.SMTP_HOST?.trim();
-  const user = process.env.SMTP_USER?.trim();
-  const pass = process.env.SMTP_PASSWORD;
-  const port = Number(process.env.SMTP_PORT || "465");
+async function sendSmtpMail(
+  to: string,
+  subject: string,
+  text: string,
+  saved: Awaited<ReturnType<typeof getSavedSmtpSettings>>,
+) {
+  const host = saved?.host ?? process.env.SMTP_HOST?.trim();
+  const user = saved?.username ?? process.env.SMTP_USER?.trim();
+  const pass = saved ? smtpPassword(saved.password) : process.env.SMTP_PASSWORD;
+  const port = saved?.port ?? Number(process.env.SMTP_PORT || "465");
+  if (saved && !pass)
+    throw new Error("Re-enter the saved SMTP password in Admin settings.");
   if (!host || !user || !pass)
     throw new Error("SMTP requires SMTP_HOST, SMTP_USER, and SMTP_PASSWORD.");
   if (!Number.isInteger(port) || port < 1 || port > 65535)
@@ -28,7 +36,7 @@ async function sendSmtpMail(to: string, subject: string, text: string) {
   let accepted: unknown[];
   try {
     const result = await transport.sendMail({
-      from: process.env.MAIL_FROM?.trim() || user,
+      from: (saved ? saved.fromAddress : process.env.MAIL_FROM?.trim()) || user,
       to,
       subject,
       text,
@@ -71,9 +79,7 @@ export async function sendMail(
   text: string,
   userId?: string,
 ) {
-  const local =
-    process.env.MAIL_MODE === "local" && process.env.NODE_ENV !== "production";
-  const smtp = process.env.MAIL_MODE === "smtp";
+  let smtp = false;
   let eventId: string | undefined;
   try {
     const event = await db.mailEvent.create({
@@ -97,11 +103,17 @@ export async function sendMail(
     }
   }
 
-  let failure = local
-    ? "Could not write to the local outbox."
-    : "Could not reach the email provider.";
+  let failure = "Could not load the email settings.";
   try {
+    const settings = await getSavedSmtpSettings();
+    const saved = settings?.enabled ? settings : null;
+    smtp = Boolean(saved) || process.env.MAIL_MODE === "smtp";
+    const local =
+      !smtp &&
+      process.env.MAIL_MODE === "local" &&
+      process.env.NODE_ENV !== "production";
     if (local) {
+      failure = "Could not write to the local outbox.";
       const folder = path.join(process.cwd(), ".local", "mail");
       await mkdir(folder, { recursive: true });
       await writeFile(
@@ -113,7 +125,7 @@ export async function sendMail(
       return;
     }
     if (smtp) {
-      await sendSmtpMail(to, subject, text);
+      await sendSmtpMail(to, subject, text, saved);
       await recordResult("ACCEPTED");
       return;
     }
@@ -121,6 +133,7 @@ export async function sendMail(
       failure = "Email delivery is not configured.";
       throw new Error(failure);
     }
+    failure = "Could not reach the email provider.";
     const response = await fetch(process.env.MAIL_API_URL, {
       method: "POST",
       headers: {

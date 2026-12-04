@@ -1,16 +1,13 @@
-import {
-  createCipheriv,
-  createDecipheriv,
-  createHmac,
-  randomBytes,
-} from "node:crypto";
 import { z } from "zod";
 import { AppError } from "./access";
 import { recordActivity } from "./audit";
 import { db } from "./db";
 import { getOriginConfig } from "./origins";
 
+import { decryptSetting, encryptSetting } from "./settings-encryption";
+
 const id = "stripe";
+const namespace = "tax-iq-academy/stripe-settings/v1";
 const stripeKey = /^(sk|rk)_(live|test)_[A-Za-z0-9_]+$/;
 export const stripeSettingsSchema = z.object({
   mode: z.enum(["environment", "off", "stripe"]),
@@ -33,48 +30,6 @@ export const stripeSettingsSchema = z.object({
     ),
 });
 
-function encryptionKey() {
-  const secret = process.env.BETTER_AUTH_SECRET;
-  if (!secret || secret.length < 32)
-    throw new AppError(
-      503,
-      "Set a stable BETTER_AUTH_SECRET before saving Stripe credentials.",
-    );
-  return createHmac("sha256", secret)
-    .update("tax-iq-academy/stripe-settings/v1")
-    .digest();
-}
-
-function encrypt(value: string) {
-  const iv = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", encryptionKey(), iv);
-  const encrypted = Buffer.concat([
-    cipher.update(value, "utf8"),
-    cipher.final(),
-  ]);
-  return Buffer.concat([iv, cipher.getAuthTag(), encrypted]).toString(
-    "base64url",
-  );
-}
-
-function decrypt(value: string) {
-  try {
-    const encrypted = Buffer.from(value, "base64url");
-    const cipher = createDecipheriv(
-      "aes-256-gcm",
-      encryptionKey(),
-      encrypted.subarray(0, 12),
-    );
-    cipher.setAuthTag(encrypted.subarray(12, 28));
-    return Buffer.concat([
-      cipher.update(encrypted.subarray(28)),
-      cipher.final(),
-    ]).toString("utf8");
-  } catch {
-    return "";
-  }
-}
-
 function resolve(
   settings: {
     mode: string;
@@ -84,10 +39,10 @@ function resolve(
   } | null,
 ) {
   const secretKey = settings?.secretKey
-    ? decrypt(settings.secretKey)
+    ? decryptSetting(settings.secretKey, namespace)
     : (process.env.STRIPE_SECRET_KEY ?? "");
   const webhookSecret = settings?.webhookSecret
-    ? decrypt(settings.webhookSecret)
+    ? decryptSetting(settings.webhookSecret, namespace)
     : (process.env.STRIPE_WEBHOOK_SECRET ?? "");
   const mode =
     settings?.mode === "stripe" || settings?.mode === "off"
@@ -132,9 +87,11 @@ export async function saveStripeSettings(
   actorId: string,
   input: z.infer<typeof stripeSettingsSchema>,
 ) {
-  const secretKey = input.secretKey ? encrypt(input.secretKey) : undefined;
+  const secretKey = input.secretKey
+    ? encryptSetting(input.secretKey, namespace)
+    : undefined;
   const webhookSecret = input.webhookSecret
-    ? encrypt(input.webhookSecret)
+    ? encryptSetting(input.webhookSecret, namespace)
     : undefined;
   await db.$transaction(
     async (tx) => {
