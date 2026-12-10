@@ -20,6 +20,15 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Database connections
+
+The homepage checks each configured database on page load with a read-only `SELECT 1`. Set the connection URLs in `.env.local` and restart the app.
+
+```dotenv
+DATABASE_URL=postgresql://user:password@localhost:5432/database
+MYSQL_DATABASE_URL=mysql://user:password@localhost:3306/database
+```
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:
