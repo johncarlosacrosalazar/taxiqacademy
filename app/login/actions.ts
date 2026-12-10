@@ -46,10 +46,10 @@ export async function login(_previous: string | null, formData: FormData) {
   } catch {
     return unavailable;
   }
-  redirect("/login");
+  redirect("/dashboard");
 }
 
 export async function logout() {
   await clearSession();
-  redirect("/login");
+  redirect("/");
 }

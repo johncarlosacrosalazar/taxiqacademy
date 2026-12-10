@@ -22,7 +22,7 @@ This project uses [`next/font`](https://nextjs.org/docs/app/building-your-applic
 
 ## Database connections
 
-The homepage checks each configured database on page load with a read-only `SELECT 1`. Set the connection URLs in `.env.local` and restart the app.
+Open `/database-status` to check each configured database with a read-only `SELECT 1`. Set the connection URLs in `.env.local` and restart the app.
 
 ```dotenv
 DATABASE_URL=postgresql://user:password@localhost:5432/database
@@ -31,7 +31,9 @@ MYSQL_DATABASE_URL=mysql://user:password@localhost:3306/database
 
 ## WordPress account login
 
-Open `/login` in the Next.js app and sign in with a WordPress username or email and password. The app reads the WordPress users table through `MYSQL_DATABASE_URL` and creates its own session. Set `WORDPRESS_TABLE_PREFIX` to the prefix of your WordPress tables. It defaults to `zta_` for the TIQA database.
+Open the app and sign in with a WordPress username or email and password. The dashboard lists the signed-in user's LearnPress enrollments. The profile page shows account details from WordPress. Both pages read through `MYSQL_DATABASE_URL`, and Next.js creates its own session. Set `WORDPRESS_TABLE_PREFIX` to the prefix of your WordPress tables. It defaults to `zta_` for the TIQA database.
+
+Students can update their display name, first and last names, and bio. Profile editing requires permission to update the WordPress users table and insert or update user metadata. The app displays the existing LearnPress profile photo when available, using the WordPress uploads URL. Set `WORDPRESS_UPLOADS_URL` if the browser needs a different uploads base URL.
 
 Set `AUTH_SESSION_SECRET` in `.env.local` to a unique random secret. Generate one with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`, then restart the app. For deployment, set the secret in the host's environment and serve the login over HTTPS.
 
