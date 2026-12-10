@@ -29,6 +29,14 @@ DATABASE_URL=postgresql://user:password@localhost:5432/database
 MYSQL_DATABASE_URL=mysql://user:password@localhost:3306/database
 ```
 
+## WordPress account login
+
+Open `/login` in the Next.js app and sign in with a WordPress username or email and password. The app reads the WordPress users table through `MYSQL_DATABASE_URL` and creates its own session. Set `WORDPRESS_TABLE_PREFIX` to the prefix of your WordPress tables. It defaults to `zta_` for the TIQA database.
+
+Set `AUTH_SESSION_SECRET` in `.env.local` to a unique random secret. Generate one with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`, then restart the app. For deployment, set the secret in the host's environment and serve the login over HTTPS.
+
+This database-backed login verifies standard WordPress password hashes. WordPress login plugins, MFA, and WordPress session revocation do not apply to the Next.js session. The built-in attempt limit runs per app process.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:
