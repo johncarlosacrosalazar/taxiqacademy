@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "deploy": "prisma generate && npm run build && prisma migrate deploy && npm run db:seed && npm run db:seed:admin",
+    "deploy": "prisma generate && npm run build -- --webpack && prisma migrate deploy && npm run db:seed && npm run db:seed:admin",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
