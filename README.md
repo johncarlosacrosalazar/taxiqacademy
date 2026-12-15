@@ -70,7 +70,7 @@ Outside scope are other filing statuses, territories, international and investme
 
 ## Branding
 
-The estimator uses the original transparent header logo at `public/tiqa-logo.png` and the website's navy, gold, hover gold, neutral surfaces, and dark footer colors. The color tokens are defined in `app/globals.css`. [Tax IQ Academy](https://taxiqacademy.com/)
+The public estimator uses the Tax IQ Tax Prep logo, locally served Inter font, and the parent site?s navy-and-gold palette. Its navigation links back to the parent site and marks Estimate My Refund as the current page. [Tax IQ Tax Prep](https://taxiqtaxprep.com/home)
 
 ## Admin panel
 
