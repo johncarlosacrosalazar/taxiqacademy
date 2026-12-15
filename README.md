@@ -1,6 +1,6 @@
 # Tax IQ Academy Tax Estimator
 
-A two-step U.S. federal income tax estimator for tax year 2026. When someone clicks Calculate Estimate, the app calculates the result and automatically saves their contact and estimate. The form explains what it stores before calculation, and marketing consent is optional. The save endpoint validates the request again, recalculates, and atomically writes the contact and estimate. Results stay available to print or retry if saving fails.
+A two-step U.S. federal tax estimator for tax year 2026 covering W-2 wages, Schedule C business income, and eligible credits. When someone clicks Calculate Estimate, the app calculates the result and automatically saves their contact and estimate. The form explains what it stores before calculation, and marketing consent is optional. The save endpoint validates the request again, recalculates, and atomically writes the contact and estimate. Results stay available to print or retry if saving fails.
 
 ## Local setup
 
@@ -51,7 +51,7 @@ Set deployment variables in the hosting environment or in `.env`. The save endpo
 
 ## Tax-year rules and assumptions
 
-Tax year **2026**, rule version **us-federal-2026-v1**, verified **2026-12-16**. Values and source URLs are versioned in `lib/tax/rules.ts`. The database stores source metadata linked to each saved estimate.
+Tax year **2026**, rule version **us-federal-2026-v2**, verified **2026-12-16**. Values and source URLs are versioned in `lib/tax/rules.ts`. The database stores source metadata linked to each saved estimate.
 
 - [IRS Rev. Proc. 2025-32, §§ 4.01, 4.05, and 4.14](https://www.irs.gov/irb/2025-45_IRB) for brackets, deductions and child credit amounts.
 - [IRS 2026 Schedule 8812](https://www.irs.gov/pub/irs-pdf/f1040s8.pdf) for credit phaseouts, earned-income threshold, percentage and refund limits.
@@ -60,11 +60,13 @@ Tax year **2026**, rule version **us-federal-2026-v1**, verified **2026-12-16**.
 - [IRS Publication 501](https://www.irs.gov/publications/p501) for filing status, dependents, and standard deduction eligibility.
 - [IRS Publication 505, 2026 Worksheet 2-4](https://www.irs.gov/publications/p505) for the age cutoff and basic standard deduction.
 
-Supported statuses are single, married filing jointly, and head of household for an unmarried filer who pays over half of home costs and has a qualifying child who lives with them for more than half the year and is claimed as a dependent. Every filer must meet the form's scope requirements. Joint filers combine both spouses' W-2 Box 1 and Box 2 amounts. W-2 wages equal adjusted gross income and modified adjusted gross income in the supported scenarios. For three or more qualifying children, enter the exact count. The estimator uses the earned-income method for ACTC. The alternative payroll-tax method for three or more qualifying children is outside its scope.
+Supported statuses are single, married filing jointly, and head of household for an unmarried filer who pays over half of home costs and has a qualifying child who lives with them for more than half the year and is claimed as a dependent. Every filer must meet the form's scope requirements. Joint filers combine both spouses' W-2 Box 1 and Box 2 amounts. Schedule C inputs use each spouse?s gross business income after cost of goods sold, deductible expenses, and Social Security wages. The estimate includes regular self-employment tax, its half-tax deduction, and the simplified qualified business income deduction for active businesses within the Form 8995 income threshold. Federal estimated payments offset the tax due. For three or more qualifying children, select the exact count up to 10. The estimator uses the earned-income method for ACTC. The alternative payroll-tax method for three or more qualifying children is outside its scope.
 
 The engine parses amounts into integer cents, accumulates unrounded tax across rate bands, and rounds tax and the earned-income limit to the nearest cent, with half cents rounded up. It applies the statutory phaseout for each $1,000 or fraction over the threshold. The estimator uses marginal rates throughout. Actual returns may use IRS tax tables and whole-dollar rounding, so totals can differ.
 
-Outside scope are other filing statuses, territories, international income, taxpayers eligible for age or blindness additions, itemizing, other deductions (including tips and overtime), all non-W-2 income, and credits such as EITC or the Other Dependent Credit. State taxes, AMT, other federal taxes, payroll taxes, estimated payments, and other adjustments are excluded. The app does not prepare or file returns.
+EITC uses a separate qualifying child count and the 2026 credit rates and phaseouts. The estimate can differ slightly from the IRS lookup table. The dependent care credit uses the 2026 rates, expense limits, earned-income limits, and available income tax. The estimate excludes employer dependent care benefits and deemed income for a student or disabled spouse. [IRS Publication 596](https://www.irs.gov/publications/p596) ? [IRS dependent care guidance](https://www.irs.gov/credits-deductions/individuals/child-and-dependent-care-credit-information)
+
+Outside scope are other filing statuses, territories, international and investment income, K-1 income, prior business losses, taxpayers eligible for age or blindness additions, itemizing, other deductions and credits, state taxes, AMT, and other federal taxes such as Additional Medicare Tax. The app does not prepare or file returns.
 
 ## Branding
 

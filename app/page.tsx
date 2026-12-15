@@ -13,13 +13,12 @@ export default function Home() {
           <span className="header-caption">Tax Estimator</span>
         </div>
       </header>
-      <main>
+      <main className="tax-workspace">
         <section className="hero">
           <div className="hero-inner">
             <span className="year"><span aria-hidden="true" /> {taxRules.year} tax year</span>
-            <p className="hero-label">Tax IQ Academy Tax Estimator</p>
             <h1>Estimate My <em>Tax Refund</em></h1>
-            <p>Get a clearer picture of your federal refund or balance due using your <span className="whitespace-nowrap">W-2</span> wages, withholding, and eligible child credits.</p>
+            <p>Estimate your federal refund or balance due using your W-2 wages, Schedule C business income, and eligible tax credits.</p>
           </div>
         </section>
         <Estimator />

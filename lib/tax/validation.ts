@@ -17,6 +17,10 @@ export function cents(value: string) {
   return Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
 }
 
+export const additionalChildCounts = ["3", "4", "5", "6", "7", "8", "9", "10"] as const;
+const additionalChildCount = z.enum(additionalChildCounts);
+const optionalMoney = z.union([money, z.literal("")]).optional();
+
 export const taxSchema = z.strictObject({
   year: z.literal(taxRules.year),
   status: z.enum(["single", "joint", "household"]),
@@ -24,6 +28,18 @@ export const taxSchema = z.strictObject({
   withheld: money,
   spouseWages: z.string().optional(),
   spouseWithheld: z.string().optional(),
+  businessReceipts: optionalMoney,
+  businessExpenses: optionalMoney,
+  socialSecurityWages: optionalMoney,
+  spouseBusinessReceipts: optionalMoney,
+  spouseBusinessExpenses: optionalMoney,
+  spouseSocialSecurityWages: optionalMoney,
+  estimatedPayments: optionalMoney,
+  eitcChildren: z.enum(["", "0", "1", "2", "3+"]).optional(),
+  eitcEligible: z.boolean().optional(),
+  carePeople: z.enum(["", "1", "2+"]).optional(),
+  careExpenses: optionalMoney,
+  careEligible: z.boolean().optional(),
   children: z.enum(["0", "1", "2", "3+"]),
   childCount: z.string().optional(),
   childEligibility: z.boolean(),
@@ -45,14 +61,38 @@ export const taxSchema = z.strictObject({
   if (value.children !== "0" && !value.childEligibility) {
     issue("childEligibility", "Confirm the credit rules for every child counted.");
   }
-  if (value.children === "3+" && !/^(?:[3-9]|[1-9]\d{1,5})$/.test(value.childCount ?? "")) {
-    issue("childCount", "Enter the total number of qualifying children, at least 3.");
+  if (value.children === "3+" && !additionalChildCount.safeParse(value.childCount).success) {
+    issue("childCount", "Select a total from 3 to 10 qualifying children.");
+  }
+  if (value.eitcChildren && !value.eitcEligible) {
+    issue("eitcEligible", "Confirm the Earned Income Tax Credit eligibility requirements.");
+  }
+  if (value.carePeople) {
+    if (!value.careEligible) issue("careEligible", "Confirm the dependent care credit eligibility requirements.");
+    if (!value.careExpenses || cents(value.careExpenses) === 0) {
+      issue("careExpenses", "Enter the eligible care expenses you paid.");
+    }
+  }
+  for (const person of [
+    { wages: value.wages, receipts: value.businessReceipts, expenses: value.businessExpenses, box3: value.socialSecurityWages, field: "socialSecurityWages" },
+    ...(value.status === "joint" ? [{
+      wages: value.spouseWages, receipts: value.spouseBusinessReceipts, expenses: value.spouseBusinessExpenses,
+      box3: value.spouseSocialSecurityWages, field: "spouseSocialSecurityWages",
+    }] : []),
+  ]) {
+    if (optionalCents(person.wages) > 0 && optionalCents(person.receipts) > optionalCents(person.expenses) && !person.box3) {
+      issue(person.field, "Enter W-2 Box 3 wages, or 0 if none.");
+    }
   }
 });
 
 export const saveSchema = z.strictObject({ contact: contactSchema, inputs: taxSchema, key: z.uuid() });
 export type Contact = z.infer<typeof contactSchema>;
 export type TaxInputs = z.infer<typeof taxSchema>;
+
+function optionalCents(value?: string) {
+  return cents(value?.trim() || "0");
+}
 
 export function normalizeInputs(input: TaxInputs) {
   const joint = input.status === "joint";
@@ -63,6 +103,18 @@ export function normalizeInputs(input: TaxInputs) {
     withheld: cents(input.withheld),
     spouseWages: joint ? cents(input.spouseWages?.trim() ?? "0") : 0,
     spouseWithheld: joint ? cents(input.spouseWithheld?.trim() ?? "0") : 0,
+    businessProfit: optionalCents(input.businessReceipts) - optionalCents(input.businessExpenses),
+    businessReceipts: optionalCents(input.businessReceipts),
+    businessExpenses: optionalCents(input.businessExpenses),
+    socialSecurityWages: optionalCents(input.socialSecurityWages),
+    spouseBusinessProfit: joint ? optionalCents(input.spouseBusinessReceipts) - optionalCents(input.spouseBusinessExpenses) : 0,
+    spouseBusinessReceipts: joint ? optionalCents(input.spouseBusinessReceipts) : 0,
+    spouseBusinessExpenses: joint ? optionalCents(input.spouseBusinessExpenses) : 0,
+    spouseSocialSecurityWages: joint ? optionalCents(input.spouseSocialSecurityWages) : 0,
+    estimatedPayments: optionalCents(input.estimatedPayments),
+    eitcGroup: input.eitcChildren && input.eitcEligible ? Number(input.eitcChildren[0]) + 1 : 0,
+    carePeople: input.carePeople && input.careEligible ? Number(input.carePeople[0]) : 0,
+    careExpenses: input.carePeople && input.careEligible ? optionalCents(input.careExpenses) : 0,
     children: Number(input.children === "3+" ? input.childCount : input.children),
     childEligibility: input.children !== "0" && input.childEligibility,
     householdEligibility: input.status === "household" && input.householdEligibility,

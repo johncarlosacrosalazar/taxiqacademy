@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Tax IQ Academy Tax Estimator",
-  description: "Estimate your 2026 federal tax refund or balance due with your W-2 information.",
+  description: "Estimate your 2026 federal tax with W-2 wages, Schedule C business income, and eligible credits.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

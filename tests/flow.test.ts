@@ -51,7 +51,7 @@ test("PostgreSQL save recalculates, deduplicates concurrent requests, and record
     assert.equal(await db.contact.count({ where: { email } }), 1);
     const record = await db.savedEstimate.findUniqueOrThrow({ where: { key }, include: { contact: true, rule: true } });
     assert.equal(record.taxYear, 2026);
-    assert.equal(record.rule.version, "us-federal-2026-v1");
+    assert.equal(record.rule.version, "us-federal-2026-v2");
     assert.equal((record.breakdown as { net: number }).net, 26000);
     assert.equal(record.contact.marketingConsent, false);
     assert.equal(record.contact.marketingConsentAt, null);

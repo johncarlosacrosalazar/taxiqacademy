@@ -3,14 +3,18 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import type { Breakdown } from "@/lib/tax/calculate";
+import { calculateTax, type Breakdown } from "@/lib/tax/calculate";
 import { scope, taxRules } from "@/lib/tax/rules";
-import { cents, contactSchema, taxSchema, type Contact, type TaxInputs } from "@/lib/tax/validation";
+import { additionalChildCounts, cents, contactSchema, normalizeInputs, taxSchema, type Contact, type TaxInputs } from "@/lib/tax/validation";
 
 const emptyContact: Contact = { name: "", email: "", marketing: false };
 const emptyTax: TaxInputs = {
   year: taxRules.year, status: "single", wages: "", withheld: "",
   children: "0", childEligibility: false, householdEligibility: false, inScope: false,
+  businessReceipts: "", businessExpenses: "", socialSecurityWages: "",
+  spouseBusinessReceipts: "", spouseBusinessExpenses: "", spouseSocialSecurityWages: "",
+  estimatedPayments: "", eitcChildren: "", eitcEligible: false,
+  carePeople: "", careExpenses: "", careEligible: false,
 };
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 const format = (value: number) => usd.format(value / 100);
@@ -54,8 +58,10 @@ export function Estimator() {
   const saving = useRef(false);
   const contactForm = useForm({ defaultValues: emptyContact, resolver: zodResolver(contactSchema) });
   const taxForm = useForm<TaxInputs>({ defaultValues: emptyTax, resolver: zodResolver(taxSchema) });
-  const status = useWatch({ control: taxForm.control, name: "status" });
-  const children = useWatch({ control: taxForm.control, name: "children" });
+  const draft = useWatch({ control: taxForm.control });
+  const { status = emptyTax.status, children = emptyTax.children } = draft;
+  const parsed = stage === "tax" ? taxSchema.safeParse(draft) : undefined;
+  const preview = parsed?.success ? calculateTax(normalizeInputs(parsed.data)) : undefined;
 
   useEffect(() => {
     if (previousStage.current !== stage) heading.current?.focus();
@@ -115,15 +121,18 @@ export function Estimator() {
 
   const taxErrors = taxForm.formState.errors;
   const waiting = taxForm.formState.isSubmitting;
-  const moneyField = (name: "wages" | "withheld" | "spouseWages" | "spouseWithheld", label: string, help?: string) => (
+  const moneyField = (name: "wages" | "withheld" | "spouseWages" | "spouseWithheld" |
+    "businessReceipts" | "businessExpenses" | "socialSecurityWages" | "spouseBusinessReceipts" |
+    "spouseBusinessExpenses" | "spouseSocialSecurityWages" | "estimatedPayments" | "careExpenses",
+    label: string, help?: string, required = true) => (
     <Field name={name} label={label} help={help} error={taxErrors[name]?.message}>
       {(describedBy) => <div className="money"><span aria-hidden="true">$</span>
-        <input id={name} {...taxForm.register(name)} inputMode="decimal" placeholder="0.00" required
+        <input id={name} {...taxForm.register(name)} inputMode="decimal" placeholder="0.00" required={required}
           maxLength={24} aria-invalid={!!taxErrors[name]} aria-describedby={describedBy} />
       </div>}
     </Field>
   );
-  const checkTax = (name: "childEligibility" | "householdEligibility" | "inScope", copy: ReactNode) => (
+  const checkTax = (name: "childEligibility" | "householdEligibility" | "inScope" | "eitcEligible" | "careEligible", copy: ReactNode) => (
     <div className="check-group">
       <label className="check">
         <input type="checkbox" {...taxForm.register(name)} aria-invalid={!!taxErrors[name]}
@@ -135,7 +144,7 @@ export function Estimator() {
   );
 
   return (
-    <div className="estimator">
+    <div className={stage === "contact" ? "estimator estimator-contact" : "estimator"}>
       <ol className="steps" aria-label="Estimator steps">
         <li className={stage === "contact" ? "active" : "complete"} aria-current={stage === "contact" ? "step" : undefined}>
           <span className="step-number">{stage === "contact" ? "1" : "✓"}</span><span>Contact information</span>
@@ -150,7 +159,7 @@ export function Estimator() {
             {stage === "contact" ? "Contact information" : stage === "tax" ? "Your tax information" : "Your federal tax estimate"}
           </h2>
           <p>{stage === "contact" ? "Enter your details to get started." : stage === "tax" ?
-            "Use the combined amounts from all of your 2026 W-2s." : `Tax year ${taxRules.year}`}</p>
+            "Enter your 2026 wages, business income, and eligible credits." : `Tax year ${taxRules.year}`}</p>
         </div>
         {error && <p className="request-error" ref={errorBox} tabIndex={-1} role="alert">{error}</p>}
         <div role="status">{saveConfirmed && <p className="save-confirmation">Your estimate was saved.</p>}</div>
@@ -177,55 +186,136 @@ export function Estimator() {
           </form>
         )}
         {stage === "tax" && (
-          <form noValidate onSubmit={taxForm.handleSubmit(calculate)}>
-            <fieldset disabled={waiting} className="fields">
-              <Field name="status" label="Filing status">
-                {(id) => <select id="status" {...taxForm.register("status")} aria-describedby={id}>
-                  {Object.entries(taxRules.statuses).map(([key, value]) => <option value={key} key={key}>{value.label}</option>)}
-                </select>}
-              </Field>
-              {status === "household" && checkTax("householdEligibility", "I was unmarried on the last day of 2026, paid more than half the cost of keeping up my home, and my qualifying child lived with me for more than half the year and is my dependent. Other head-of-household situations are outside this estimate.")}
-              <div className="pair">
-                {moneyField("wages", status === "joint" ? "Your W-2 wages" : "Total annual W-2 wages", "Add W-2 Box 1 amounts from all jobs.")}
-                {moneyField("withheld", status === "joint" ? "Your federal withholding" : "Federal income tax withheld", "Use federal income tax withheld from W-2 Box 2. Do not include Social Security, Medicare, or state withholding.")}
+          <div className="estimate-layout">
+            <form noValidate onSubmit={taxForm.handleSubmit(calculate)}>
+              <fieldset disabled={waiting} className="fields">
+                <fieldset className="status-field tax-card">
+                  <legend>Filing status</legend>
+                  <div className="status-options">
+                    {Object.entries(taxRules.statuses).map(([key, value]) => (
+                      <label key={key}>
+                        <input type="radio" value={key} {...taxForm.register("status")} />
+                        <span className="status-option">
+                          <strong>{value.label}</strong>
+                          <small>{format(value.deduction * 100).replace(/\.00$/, "")} deduction</small>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+                {status === "household" && checkTax("householdEligibility", "I was unmarried on the last day of 2026, paid more than half the cost of keeping up my home, and my qualifying child lived with me for more than half the year and is my dependent. Other head-of-household situations are outside this estimate.")}
+                <fieldset className="fields tax-card">
+                  <legend className="tax-section-title">W-2 income</legend>
+                  <div className="pair">
+                    {moneyField("wages", status === "joint" ? "Your W-2 wages" : "Total annual W-2 wages", "Add W-2 Box 1 amounts from all jobs, or enter 0.")}
+                    {status === "joint" && moneyField("spouseWages", "Spouse’s W-2 wages", "Add W-2 Box 1 amounts, or enter 0.")}
+                  </div>
+                </fieldset>
+                <fieldset className="fields tax-card">
+                  <legend className="tax-section-title">Schedule C business income</legend>
+                  <p>Leave blank if you have no business income or expenses. Enter your own totals for active U.S. sole proprietorships.</p>
+                  <div className="pair">
+                    {moneyField("businessReceipts", "Your gross business income", "Schedule C line 7, after returns and cost of goods sold.", false)}
+                    {moneyField("businessExpenses", "Your deductible business expenses", "Include allowable expenses and any allowable home office deduction. Avoid counting cost of goods sold twice.", false)}
+                  </div>
+                  {moneyCents(draft.wages) > 0 && moneyCents(draft.businessReceipts) > moneyCents(draft.businessExpenses) &&
+                    moneyField("socialSecurityWages", "Your Social Security wages", "Add W-2 Box 3 amounts from all jobs, or enter 0.")}
+                  {status === "joint" && <>
+                    <div className="pair">
+                      {moneyField("spouseBusinessReceipts", "Spouse’s gross business income", undefined, false)}
+                      {moneyField("spouseBusinessExpenses", "Spouse’s deductible business expenses", undefined, false)}
+                    </div>
+                    {moneyCents(draft.spouseWages) > 0 && moneyCents(draft.spouseBusinessReceipts) > moneyCents(draft.spouseBusinessExpenses) &&
+                      moneyField("spouseSocialSecurityWages", "Spouse’s Social Security wages", "Add the spouse’s W-2 Box 3 amounts, or enter 0.")}
+                  </>}
+                </fieldset>
+                <fieldset className="fields tax-card">
+                  <legend className="tax-section-title">Child Tax Credit</legend>
+                  <Field name="children" label="Qualifying children"
+                    help="Up to 10 qualifying children. Exclude other dependents.">
+                    {(id) => <select id="children" {...taxForm.register("children")} aria-describedby={id}>
+                      <option value="0">None</option><option value="1">1 child</option><option value="2">2 children</option>
+                      <option value="3+">3+ children</option>
+                    </select>}
+                  </Field>
+                  {children === "3+" && (
+                    <Field name="childCount" label="Total qualifying children" error={taxErrors.childCount?.message}>
+                      {(id) => <select id="childCount" required defaultValue=""
+                        {...taxForm.register("childCount")} aria-invalid={!!taxErrors.childCount} aria-describedby={id}>
+                        <option value="" disabled>Select the total</option>
+                        {additionalChildCounts.map((count) => <option key={count} value={count}>{count}</option>)}
+                      </select>}
+                    </Field>
+                  )}
+                  {children !== "0" && <div className="scope-box">
+                    <p>Count a child if they are under 17 at year-end, meet the IRS relationship test, lived with you for over half the year, provided at most half their own support, and are claimed as your dependent. They must be a U.S. citizen, national, or resident alien, and file no joint return except to claim a refund of withholding or estimated tax.</p>
+                    <p>Each counted child and at least one filer need an employment-valid Social Security number issued by the filing deadline, including extensions. On a joint return the other spouse also needs a timely SSN or ITIN.</p>
+                    {checkTax("childEligibility", "Every child counted meets these rules, and the required taxpayer identification was issued on time or is expected by the filing deadline.")}
+                  </div>}
+                </fieldset>
+                <fieldset className="fields tax-card">
+                  <legend className="tax-section-title">Earned Income Tax Credit</legend>
+                  <Field name="eitcChildren" label="Qualifying children for EITC"
+                    help="EITC uses different child eligibility rules from the Child Tax Credit.">
+                    {(id) => <select id="eitcChildren" {...taxForm.register("eitcChildren")} aria-describedby={id}>
+                      <option value="">Skip this credit</option><option value="0">No qualifying children</option>
+                      <option value="1">1 child</option><option value="2">2 children</option><option value="3+">3 or more children</option>
+                    </select>}
+                  </Field>
+                  {draft.eitcChildren && checkTax("eitcEligible", <>
+                    I meet the <a href={taxRules.sources.earnedIncomeCredit}>IRS EITC eligibility rules</a>, including timely valid Social Security numbers for the filers and children counted, the investment income limit, and the qualifying child or no-child rules.
+                  </>)}
+                </fieldset>
+                <fieldset className="fields tax-card">
+                  <legend className="tax-section-title">Child and Dependent Care Credit</legend>
+                  <Field name="carePeople" label="People who qualify for the care credit"
+                    help="Generally, a qualifying child under 13 or a spouse or dependent who cannot care for themselves.">
+                    {(id) => <select id="carePeople" {...taxForm.register("carePeople")} aria-describedby={id}>
+                      <option value="">Skip this credit</option><option value="1">1 qualifying person</option>
+                      <option value="2+">2 or more qualifying people</option>
+                    </select>}
+                  </Field>
+                  {draft.carePeople && <>
+                    {moneyField("careExpenses", "Eligible care expenses you paid", "Include care that allowed you and, if married filing jointly, your spouse to work or look for work.")}
+                    {checkTax("careEligible", <>
+                      I meet the <a href={taxRules.sources.dependentCareCredit}>IRS dependent care credit rules</a>, can identify the eligible provider, received no employer dependent care benefits, and am not using the deemed income rules for a student or disabled spouse.
+                    </>)}
+                  </>}
+                </fieldset>
+                <fieldset className="fields tax-card">
+                  <legend className="tax-section-title">Federal taxes already paid</legend>
+                  <div className="pair">
+                    {moneyField("withheld", status === "joint" ? "Your federal withholding" : "Federal income tax withheld", "Use W-2 Box 2, or enter 0. Exclude Social Security, Medicare, and state withholding.")}
+                    {status === "joint" && moneyField("spouseWithheld", "Spouse’s federal withholding", "Add W-2 Box 2 amounts, or enter 0.")}
+                  </div>
+                  {moneyField("estimatedPayments", "Federal estimated tax payments", "Include payments you already made for 2026. Leave blank if none.", false)}
+                </fieldset>
+                <div className="scope-box">
+                  <details className="scope-details">
+                    <summary>What this estimate covers</summary>
+                    <p>{scope}</p>
+                  </details>
+                  {checkTax("inScope", "This describes my return. Each filer is a U.S. citizen or national living in the 50 states or D.C., was born on or after January 2, 1962, is not blind, and cannot be claimed as a dependent. I am eligible for the basic standard deduction.")}
+                </div>
+              </fieldset>
+              <div className="calculate-actions">
+                <button className="primary" type="submit" disabled={waiting}>{waiting ? "Calculating…" : "Calculate Estimate"}</button>
+                <p className="save-notice">Calculating saves your contact information, marketing choice, tax inputs, and results.</p>
+                <div className="actions">
+                  <button className="secondary" type="button" disabled={waiting} onClick={() => go("contact")}>Back</button>
+                  <button className="text-button" type="button" disabled={waiting} onClick={() => taxForm.reset(emptyTax)}>Reset</button>
+                </div>
               </div>
-              {status === "joint" && <div className="pair">
-                {moneyField("spouseWages", "Spouse’s W-2 wages", "Add W-2 Box 1 amounts, or enter 0.")}
-                {moneyField("spouseWithheld", "Spouse’s federal withholding", "Add W-2 Box 2 amounts, or enter 0.")}
-              </div>}
-              <Field name="children" label="Children who qualify for the Child Tax Credit"
-                help="Exclude other dependents.">
-                {(id) => <select id="children" {...taxForm.register("children")} aria-describedby={id}>
-                  <option value="0">None</option><option value="1">1 child</option><option value="2">2 children</option>
-                  <option value="3+">3+ children</option>
-                </select>}
-              </Field>
-              {children === "3+" && (
-                <Field name="childCount" label="Total qualifying children" error={taxErrors.childCount?.message}>
-                  {(id) => <input id="childCount" inputMode="numeric" required maxLength={6}
-                    {...taxForm.register("childCount")} aria-invalid={!!taxErrors.childCount} aria-describedby={id} />}
-                </Field>
-              )}
-              {children !== "0" && <div className="scope-box">
-                <p>Count a child if they are under 17 at year-end, meet the IRS relationship test, lived with you for over half the year, provided at most half their own support, and are claimed as your dependent. They must be a U.S. citizen, national, or resident alien, and file no joint return except to claim a refund of withholding or estimated tax.</p>
-                <p>Each counted child and at least one filer need an employment-valid Social Security number issued by the filing deadline, including extensions. On a joint return the other spouse also needs a timely SSN or ITIN.</p>
-                {checkTax("childEligibility", "Every child counted meets these rules, and the required taxpayer identification was issued on time or is expected by the filing deadline.")}
-              </div>}
-              <div className="scope-box">
-                <p>{scope}</p>
-                {checkTax("inScope", "This describes my return. Each filer is a U.S. citizen or national living in the 50 states or D.C., was born on or after January 2, 1962, is not blind, and cannot be claimed as a dependent. I am eligible for the basic standard deduction.")}
-              </div>
-            </fieldset>
-            <p className="save-notice">When you click Calculate Estimate, Tax IQ Academy stores your name, email, marketing choice, tax inputs, and results.</p>
-            <div className="actions">
-              <button className="secondary" type="button" disabled={waiting} onClick={() => go("contact")}>Back</button>
-              <button className="text-button" type="button" disabled={waiting} onClick={() => taxForm.reset(emptyTax)}>Reset</button>
-              <button className="primary push" type="submit" disabled={waiting}>{waiting ? "Calculating…" : "Calculate Estimate"}</button>
-            </div>
-          </form>
+            </form>
+            <EstimateSummary deduction={taxRules.statuses[status].deduction * 100} breakdown={preview} />
+          </div>
         )}
         {stage === "result" && result && (
           <>
+            <div className="result-hero print-result">
+              <p>{resultLabel(result.breakdown.net)}</p>
+              <strong>{format(Math.abs(result.breakdown.net))}</strong>
+            </div>
             <Results breakdown={result.breakdown} inputs={result.inputs} />
             <div className="actions result-actions">
               <button type="button" className="secondary" disabled={isSaving} onClick={() => { setResult(undefined); go("tax"); }}>Edit Inputs</button>
@@ -243,35 +333,82 @@ export function Estimator() {
 }
 
 function Results({ breakdown: b, inputs }: { breakdown: Breakdown; inputs: TaxInputs }) {
-  const label = b.net > 0 ? "Estimated federal refund" : b.net < 0 ? "Estimated federal balance due" : "Estimated federal result";
+  const label = resultLabel(b.net);
   const lines = [
-    ["Total wages", b.wages], ["Standard deduction", b.deduction], ["Taxable income", b.taxableIncome],
-    ["Federal income tax before credits", b.taxBeforeCredits], ["Nonrefundable Child Tax Credit", b.nonrefundable],
-    ["Federal income tax after credits", b.taxAfterCredits], ["Refundable Additional Child Tax Credit", b.refundable],
-    ["Federal withholding", b.withholding], [label, Math.abs(b.net)],
+    ["Total wages", b.wages], ["Net business profit or loss", b.businessProfit],
+    ["Deduction for half of self-employment tax", b.seDeduction], ["Adjusted gross income", b.agi],
+    ["Standard deduction", b.deduction], ["Qualified business income deduction", b.qbiDeduction],
+    ["Taxable income", b.taxableIncome], ["Federal income tax before credits", b.taxBeforeCredits],
+    ["Child and Dependent Care Credit", b.careCredit], ["Nonrefundable Child Tax Credit", b.nonrefundable],
+    ["Federal income tax after nonrefundable credits", b.taxAfterCredits], ["Self-employment tax", b.seTax],
+    ["Total estimated federal tax", b.taxLiability], ["Refundable Additional Child Tax Credit", b.refundable],
+    ["Earned Income Tax Credit", b.eitc], ["Federal withholding", b.withholding],
+    ["Federal estimated payments", b.estimatedPayments], [label, Math.abs(b.net)],
   ] as const;
-  return <>
-    <div className="result-hero">
-      <p>{label}</p><strong>{format(Math.abs(b.net))}</strong>
-      {b.net === 0 && <p>Estimated refund and balance due are both zero.</p>}
+  return <div className="estimate-layout result-layout">
+    <div>
+      <div className="result-inputs">
+        <h3>Filing details</h3>
+        <dl className="filing-details">
+          <div><dt>Filing status</dt><dd>{taxRules.statuses[inputs.status].label}</dd></div>
+          <div><dt>Qualifying children</dt><dd>{inputs.children === "3+" ? inputs.childCount : inputs.children}</dd></div>
+        </dl>
+        {inputs.status === "joint" && <p>Your wages and withholding: {format(b.wages - moneyCents(inputs.spouseWages))} / {format(b.withholding - moneyCents(inputs.spouseWithheld))}. Spouse: {format(moneyCents(inputs.spouseWages))} / {format(moneyCents(inputs.spouseWithheld))}.</p>}
+      </div>
+      <h3 className="print-breakdown-title">Calculation breakdown</h3>
+      <dl className="breakdown">{lines.map(([name, amount]) => <div key={name}><dt>{name}</dt><dd>{format(amount)}</dd></div>)}</dl>
+      <div className="result-explanation">
+        <h3>How we calculated it</h3>
+        <p>We combine wages and net business income, subtract applicable deductions, and apply nonrefundable credits against income tax. Federal payments and refundable credits offset the remaining income tax and self-employment tax.</p>
+        {b.qbiOutsideScope && <p>The business income deduction is omitted because your taxable income before that deduction exceeds the estimator’s supported threshold.</p>}
+        {inputs.eitcChildren && <p>The Earned Income Tax Credit uses an estimated formula. The IRS tax table may give a slightly different amount.</p>}
+        <p>{scope}</p>
+        <p>Assumes each filer meets the residency, age, blindness and dependency requirements confirmed in the form. {inputs.householdEligibility && "Head of household eligibility confirmed. "}{inputs.childEligibility && "Child credit eligibility confirmed. "}Rule version {b.version}.</p>
+      </div>
     </div>
-    <div className="result-inputs">
-      <h3>Filing details</h3>
-      <dl className="filing-details">
-        <div><dt>Filing status</dt><dd>{taxRules.statuses[inputs.status].label}</dd></div>
-        <div><dt>Qualifying children</dt><dd>{inputs.children}</dd></div>
-      </dl>
-      {inputs.status === "joint" && <p>Your wages and withholding: {format(b.wages - moneyCents(inputs.spouseWages))} / {format(b.withholding - moneyCents(inputs.spouseWithheld))}. Spouse: {format(moneyCents(inputs.spouseWages))} / {format(moneyCents(inputs.spouseWithheld))}.</p>}
+    <EstimateSummary deduction={b.deduction} breakdown={b} final />
+  </div>;
+}
+
+function EstimateSummary({ deduction, breakdown, final = false }: {
+  deduction: number; breakdown?: Breakdown; final?: boolean;
+}) {
+  const net = breakdown?.net;
+  const label = resultLabel(net);
+  const rows = [
+    ["Net business profit or loss", breakdown?.businessProfit],
+    ["Adjusted gross income", breakdown?.agi],
+    ["Standard deduction", deduction],
+    ["Taxable income", breakdown?.taxableIncome],
+    ["Child tax credits", breakdown && breakdown.nonrefundable + breakdown.refundable],
+    ["Child and Dependent Care Credit", breakdown?.careCredit],
+    ["Earned Income Tax Credit", breakdown?.eitc],
+    ["Self-employment tax", breakdown?.seTax],
+    ["Total federal tax after nonrefundable credits", breakdown?.taxLiability],
+    ["Federal withholding and estimated payments", breakdown && breakdown.withholding + breakdown.estimatedPayments],
+  ] as const;
+
+  return <aside className="estimate-summary" aria-label={final ? "Estimate summary" : "Estimate preview"}>
+    <h3>{final ? "Estimate summary" : "Estimate preview"}</h3>
+    <div className="summary-total">
+      <p>{label}</p>
+      <strong>{net === undefined ? "—" : format(Math.abs(net))}</strong>
     </div>
-    <h3 className="print-breakdown-title">Calculation breakdown</h3>
-    <dl className="breakdown">{lines.map(([name, amount]) => <div key={name}><dt>{name}</dt><dd>{format(amount)}</dd></div>)}</dl>
-    <div className="result-explanation">
-      <h3>How we calculated it</h3>
-      <p>We subtract the standard deduction from wages and tax the remaining income in brackets. The Child Tax Credit can reduce that tax to zero. We add your federal withholding and any refundable child credit, then subtract the remaining tax.</p>
-      <p>{scope}</p>
-      <p>Assumes each filer meets the residency, age, blindness and dependency requirements confirmed in the form. {inputs.householdEligibility && "Head of household eligibility confirmed. "}{inputs.childEligibility && "Child credit eligibility confirmed. "}Rule version {b.version}.</p>
-    </div>
-  </>;
+    <dl>
+      {rows.map(([name, amount]) => (
+        <div key={name}><dt>{name}</dt><dd>{amount === undefined ? "—" : format(amount)}</dd></div>
+      ))}
+    </dl>
+    {!final && <p className="summary-help">{breakdown
+      ? "Calculate Estimate to save your results."
+      : "Complete your tax information and eligibility confirmations to see a preview."}</p>}
+  </aside>;
+}
+
+function resultLabel(net = 0) {
+  if (net > 0) return "Estimated federal refund";
+  if (net < 0) return "Estimated federal balance due";
+  return "Estimated federal result";
 }
 
 function moneyCents(value?: string) {

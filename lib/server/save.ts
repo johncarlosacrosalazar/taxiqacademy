@@ -35,8 +35,10 @@ export async function saveEstimate(payload: unknown) {
     if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") throw error;
     const existing = await db.savedEstimate.findUnique({ where: { key }, include: { contact: true } });
     const original = existing?.inputs as Record<string, unknown> | undefined;
-    if (existing && existing.ruleVersion === breakdown.version && original &&
-        Object.entries(inputs).every(([field, value]) => original[field] === value) &&
+    const legacy = existing?.ruleVersion === "us-federal-2026-v1";
+    if (existing && (existing.ruleVersion === breakdown.version || legacy) && original &&
+        Object.entries(inputs).every(([field, value]) =>
+          original[field] === value || (legacy && original[field] === undefined && value === 0)) &&
         existing.contact.name === contact.name && existing.contact.email === contact.email &&
         existing.contact.marketingConsent === contact.marketing) return "saved";
     return "conflict";

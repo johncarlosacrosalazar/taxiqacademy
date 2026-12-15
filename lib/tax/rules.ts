@@ -1,6 +1,6 @@
 export const taxRules = {
   year: 2026,
-  version: "us-federal-2026-v1",
+  version: "us-federal-2026-v2",
   verifiedOn: "2026-12-16",
   sources: {
     adjustments: "https://www.irs.gov/irb/2025-45_IRB",
@@ -8,6 +8,10 @@ export const taxRules = {
     childEligibility: "https://www.irs.gov/credits-deductions/individuals/child-tax-credit",
     publicBenefit: "https://www.irs.gov/irb/2026-38_irb",
     filingStatus: "https://www.irs.gov/publications/p501",
+    selfEmployment: "https://www.irs.gov/pub/irs-pdf/f1040sse.pdf",
+    earnedIncomeCredit: "https://www.irs.gov/publications/p596",
+    dependentCareCredit: "https://www.irs.gov/credits-deductions/individuals/child-and-dependent-care-credit-information",
+    qualifiedBusinessIncome: "https://www.irs.gov/pub/irs-dft/i8995--dft.pdf",
   },
   rates: [10, 12, 22, 24, 32, 35, 37],
   statuses: {
@@ -21,5 +25,5 @@ export const taxRules = {
   },
 } as const;
 
-export const scope = "This estimate covers U.S. federal income tax on W-2 wages, the basic standard deduction, and qualifying child credits. It uses the earned-income method for the refundable child credit. With three or more qualifying children, the alternative method based on payroll taxes may yield a higher refundable credit. It excludes other income, itemized and special deductions (including for tips, overtime, and seniors), state and payroll taxes, other federal taxes, and other credits such as the Earned Income Tax Credit and Credit for Other Dependents.";
+export const scope = "This estimate covers W-2 wages, active domestic Schedule C businesses, the basic standard deduction, and the credits shown. It excludes other income, other deductions and credits, state taxes, and federal taxes beyond regular income and self-employment tax. It uses the earned-income method for the refundable child credit; the alternative payroll-tax method for three or more children is outside its scope. Business inputs assume fully deductible expenses and no prior business losses or other business-related adjustments.";
 export const disclaimer = "For educational purposes only. Your actual federal refund or balance due may differ. Use IRS guidance or consult a tax professional when preparing your return.";

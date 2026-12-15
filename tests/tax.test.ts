@@ -41,6 +41,47 @@ test("handles zero income, refunds, and balance due", () => {
   assert.equal(estimate({ wages: "28500" }).net, -124000);
 });
 
+test("calculates Schedule C profit, self-employment tax, deductions, and payments", () => {
+  const result = estimate({ businessReceipts: "12000", businessExpenses: "2000", estimatedPayments: "1000" });
+  assert.equal(result.businessProfit, 1_000_000);
+  assert.equal(result.seTax, 141_296);
+  assert.equal(result.seDeduction, 70_648);
+  assert.equal(result.agi, 929_352);
+  assert.equal(result.net, -41_296);
+  assert.equal(estimate({ businessReceipts: "400" }).seTax, 0);
+  assert.equal(estimate({ wages: "30000", businessExpenses: "1000" }).agi, 2_900_000);
+  assert.equal(estimate({ wages: "30000", businessReceipts: "10000", socialSecurityWages: "30000" }).qbiDeduction, 185_870);
+  assert.equal(estimate({ wages: "190000", businessReceipts: "10000", socialSecurityWages: "190000" }).seTax, 26_782);
+  assert.throws(() => estimate({ wages: "30000", businessReceipts: "10000" }));
+});
+
+test("estimates the refundable Earned Income Tax Credit using a separate child count", () => {
+  const eitc = { eitcChildren: "1", eitcEligible: true } as const;
+  assert.equal(estimate({ ...eitc, wages: "2000", withheld: "1000" }).net, 168_000);
+  assert.equal(estimate({ ...eitc, wages: "15000" }).eitc, 442_700);
+  assert.equal(estimate({ ...eitc, wages: "51593" }).eitc, 0);
+  assert.throws(() => estimate({ eitcChildren: "1", wages: "15000" }));
+});
+
+test("caps the care credit by eligible expenses, each spouse's earnings, and tax", () => {
+  const care = { carePeople: "1", careExpenses: "5000", careEligible: true } as const;
+  assert.equal(estimate({ ...care, wages: "45000" }).careCredit, 105_000);
+  assert.equal(estimate({ ...care, wages: "75001" }).careCredit, 102_000);
+  assert.equal(estimate({ ...care, wages: "25000", children: "1", childEligibility: true }).nonrefundable, 0);
+  assert.equal(estimate({ ...care, status: "joint", wages: "45000", spouseWages: "1000", spouseWithheld: "0" }).careCredit, 35_000);
+  assert.throws(() => estimate({ ...care, careEligible: false }));
+});
+
+test("matches the reference's joint W-2 refund example", () => {
+  const result = estimate({
+    status: "joint", wages: "52000", spouseWages: "38000", withheld: "7400", spouseWithheld: "0",
+    children: "2", childEligibility: true,
+  });
+  assert.equal(result.taxBeforeCredits, 644_000);
+  assert.equal(result.taxLiability, 204_000);
+  assert.equal(result.net, 536_000);
+});
+
 test("requires eligibility before allowing a qualifying child count", () => {
   assert.throws(() => estimate({ children: "1" }));
   assert.equal(estimate({ childEligibility: true, wages: "60000" }).nonrefundable, 0);
@@ -51,6 +92,8 @@ test("requires and uses the exact count when three or more children qualify", ()
   const input = { children: "3+", childEligibility: true, wages: "100000" } as const;
   assert.throws(() => estimate(input));
   assert.throws(() => estimate({ ...input, childCount: "2" }));
+  assert.throws(() => estimate({ ...input, childCount: "11" }));
+  assert.equal(normalizeInputs(taxSchema.parse({ ...base, ...input, childCount: "10" })).children, 10);
   assert.equal(estimate({ ...input, childCount: "3" }).nonrefundable, 660000);
   assert.equal(estimate({ ...input, childCount: "4" }).nonrefundable, 880000);
   assert.equal(estimate({ ...input, children: "2", childCount: "4" }).nonrefundable, 440000);
