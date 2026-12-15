@@ -1,55 +1,75 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Tax IQ Academy Tax Estimator
 
-## Getting Started
+A two-step U.S. federal income tax estimator for tax year 2026. When someone clicks Calculate Estimate, the app calculates the result and automatically saves their contact and estimate. The form explains what it stores before calculation, and marketing consent is optional. The save endpoint validates the request again, recalculates, and atomically writes the contact and estimate. Results stay available to print or retry if saving fails.
 
-First, run the development server:
+## Local setup
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+Use Node.js 22, npm, and Docker Compose. A PostgreSQL server you already run also works. In that case, create a dedicated database and point `DATABASE_URL` at it.
+
+1. Run `npm ci`.
+2. Copy `.env.example` to `.env`. Set a local PostgreSQL password in `POSTGRES_PASSWORD` and put the same password, URL-encoded if needed, in `DATABASE_URL`. Keep `APP_ORIGIN=http://localhost:3000` for the default local URL.
+3. Run `docker compose up -d --wait`. Compose listens on port 5433 on your machine.
+4. Run `npx prisma generate`.
+5. Run `npx prisma migrate deploy`.
+6. Run `npm run db:seed` to load the verified tax-rule metadata.
+7. Run `npm run dev` and open `http://localhost:3000`.
+
+In Windows PowerShell, use `Copy-Item .env.example .env` to copy the file. If script execution is disabled, replace `npm` and `npx` with `npm.cmd` and `npx.cmd`. Use the exact origin configured in `APP_ORIGIN`, including the port.
+
+## Checks
+
+```sh
+npm run lint
+npm run typecheck
+npm test
+npm run build
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+For the PostgreSQL integration test, use a disposable migrated and seeded database. In PowerShell, run:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Database connections
-
-Open `/database-status` to check each configured database with a read-only `SELECT 1`. Set the connection URLs in `.env.local` and restart the app.
-
-```dotenv
-DATABASE_URL=postgresql://user:password@localhost:5432/database
-MYSQL_DATABASE_URL=mysql://user:password@localhost:3306/database
+```powershell
+$env:RUN_DB_TESTS = '1'
+node --env-file=.env --import tsx --test tests/*.test.ts
+Remove-Item Env:RUN_DB_TESTS
 ```
 
-## WordPress account login
+On macOS or Linux, run `RUN_DB_TESTS=1 node --env-file=.env --import tsx --test tests/*.test.ts`. The test sends synthetic data through the calculate and save route handlers and removes its contact and estimate rows afterwards.
 
-Open the app and sign in with a WordPress username or email and password. The dashboard lists the signed-in user's LearnPress enrollments. The profile page shows account details from WordPress. Both pages read through `MYSQL_DATABASE_URL`, and Next.js creates its own session. Set `WORDPRESS_TABLE_PREFIX` to the prefix of your WordPress tables. It defaults to `zta_` for the TIQA database.
+## Deployment
 
-Students can update their display name, first and last names, and bio. Profile editing requires permission to update the WordPress users table and insert or update user metadata. The app displays the existing LearnPress profile photo when available, using the WordPress uploads URL. Set `WORDPRESS_UPLOADS_URL` if the browser needs a different uploads base URL.
+With Node.js 22 and a reachable PostgreSQL database, run `npm run deploy` (or `npm.cmd run deploy` in PowerShell). This installs the locked dependencies, generates Prisma Client, builds the app, applies pending migrations, loads tax rules, and creates the root admin if needed. After it succeeds, run `npm start` to serve the production build. Stop any running development server in the same checkout before deploying because `npm ci` replaces installed dependencies.
 
-Set `AUTH_SESSION_SECRET` in `.env.local` to a unique random secret. Generate one with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`, then restart the app. For deployment, set the secret in the host's environment and serve the login over HTTPS.
+- `DATABASE_URL` is required for saving and migrations. Use a server-only database URL, a dedicated database role, and TLS as required by your provider. Apply migrations and seed the same database before accepting traffic.
+- `APP_ORIGIN` is the exact browser origin, such as `https://estimator.example.com`, with no trailing slash. Use HTTPS in production. Local development uses `http://localhost:3000` by default.
+- `ADMIN_ROOT_PASSWORD` is needed when the target database has no root admin. Use a unique password of 16–128 characters. Later deployments preserve the existing password.
+- `POSTGRES_PASSWORD` is for the local Compose service. Hosted PostgreSQL uses credentials in `DATABASE_URL`.
+- `TRUSTED_CLIENT_IP_HEADER` is optional. Set it only if your reverse proxy removes any incoming value and overwrites the header with one validated client IP. Save limits are shared through PostgreSQL, with 10 requests per client and 180 globally per 10-minute window when a trusted IP is available, or 30 globally without one. Expired buckets are removed on accepted requests. Configure ingress request limits for higher-traffic deployments.
 
-This database-backed login verifies standard WordPress password hashes. WordPress login plugins, MFA, and WordPress session revocation do not apply to the Next.js session. The built-in attempt limit runs per app process.
+Set deployment variables in the hosting environment or in `.env`. The save endpoint accepts same-origin JSON POST requests up to 4 KiB and exposes no record URL. A browser-generated idempotency key makes repeated saves safe even if the original response was lost. Name, email, consent, inputs, and breakdown live in PostgreSQL. Set access controls, retention, and backup policies before collecting real contact data.
 
-## Learn More
+## Tax-year rules and assumptions
 
-To learn more about Next.js, take a look at the following resources:
+Tax year **2026**, rule version **us-federal-2026-v1**, verified **2026-12-16**. Values and source URLs are versioned in `lib/tax/rules.ts`. The database stores source metadata linked to each saved estimate.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- [IRS Rev. Proc. 2025-32, §§ 4.01, 4.05, and 4.14](https://www.irs.gov/irb/2025-45_IRB) for brackets, deductions and child credit amounts.
+- [IRS 2026 Schedule 8812](https://www.irs.gov/pub/irs-pdf/f1040s8.pdf) for credit phaseouts, earned-income threshold, percentage and refund limits.
+- [IRS Child Tax Credit guidance](https://www.irs.gov/credits-deductions/individuals/child-tax-credit) and [Schedule 8812 instructions](https://www.irs.gov/instructions/i1040s8) for qualifying children and identification rules.
+- [IRS 2026 guidance on federal public benefits](https://www.irs.gov/irb/2026-38_irb) for the eligibility limitation applicable to refunded benefits. The supported scope restricts filers to U.S. citizens or nationals.
+- [IRS Publication 501](https://www.irs.gov/publications/p501) for filing status, dependents, and standard deduction eligibility.
+- [IRS Publication 505, 2026 Worksheet 2-4](https://www.irs.gov/publications/p505) for the age cutoff and basic standard deduction.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Supported statuses are single, married filing jointly, and head of household for an unmarried filer who pays over half of home costs and has a qualifying child who lives with them for more than half the year and is claimed as a dependent. Every filer must meet the form's scope requirements. Joint filers combine both spouses' W-2 Box 1 and Box 2 amounts. W-2 wages equal adjusted gross income and modified adjusted gross income in the supported scenarios. The estimator supports at most two qualifying children and the ordinary earned-income method for ACTC.
 
-## Deploy on Vercel
+The engine parses amounts into integer cents, accumulates unrounded tax across rate bands, and rounds tax and the earned-income limit to the nearest cent, with half cents rounded up. It applies the statutory phaseout for each $1,000 or fraction over the threshold. The estimator uses marginal rates throughout. Actual returns may use IRS tax tables and whole-dollar rounding, so totals can differ.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Outside scope are other filing statuses, three or more qualifying children, territories, international income, taxpayers eligible for age or blindness additions, itemizing, other deductions (including tips and overtime), all non-W-2 income, and credits such as EITC or the Other Dependent Credit. State taxes, AMT, other federal taxes, payroll taxes, estimated payments, and other adjustments are excluded. The app does not prepare or file returns.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Branding
+
+The estimator uses the original transparent header logo at `public/tiqa-logo.png` and the website's navy, gold, hover gold, neutral surfaces, and dark footer colors. The color tokens are defined in `app/globals.css`. [Tax IQ Academy](https://taxiqacademy.com/)
+
+## Admin panel
+
+Apply migrations with `npx prisma migrate deploy` and regenerate the Prisma client with `npx prisma generate`. Set `ADMIN_ROOT_PASSWORD` in `.env` to a unique password of 16–128 characters. Run `npm run db:seed:admin`, then open `/admin` and sign in as `root` with that password. You can remove the password from the environment after seeding. The application stores a salted hash and rerunning the seeder preserves the existing account.
+
+The panel lists contact names, emails, marketing choices, and timestamps for estimates saved after someone clicks Calculate Estimate. Admin sign-in uses a PostgreSQL-backed attempt limit and revocable eight-hour sessions. Serve the panel over HTTPS in production.

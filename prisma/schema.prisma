@@ -1,0 +1,64 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Contact {
+  id                 String          @id @default(uuid())
+  name               String
+  email              String
+  marketingConsent   Boolean
+  marketingConsentAt DateTime?
+  createdAt          DateTime        @default(now())
+  estimates          SavedEstimate[]
+}
+
+model TaxRule {
+  version    String          @id
+  year       Int
+  verifiedOn String
+  sources    Json
+  estimates  SavedEstimate[]
+}
+
+model SavedEstimate {
+  key         String   @id @db.Uuid
+  contactId   String
+  contact     Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  taxYear     Int
+  ruleVersion String
+  rule        TaxRule  @relation(fields: [ruleVersion], references: [version])
+  inputs      Json
+  breakdown   Json
+  createdAt   DateTime @default(now())
+
+  @@index([contactId])
+}
+
+model RateLimit {
+  key       String   @id
+  count     Int
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
+
+model AdminUser {
+  username     String         @id
+  passwordHash String
+  sessions     AdminSession[]
+}
+
+model AdminSession {
+  tokenHash String    @id
+  username  String
+  admin     AdminUser @relation(fields: [username], references: [username], onDelete: Cascade)
+  expiresAt DateTime
+
+  @@index([username])
+  @@index([expiresAt])
+}
