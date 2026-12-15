@@ -24,7 +24,8 @@ export const taxSchema = z.strictObject({
   withheld: money,
   spouseWages: z.string().optional(),
   spouseWithheld: z.string().optional(),
-  children: z.enum(["0", "1", "2"]),
+  children: z.enum(["0", "1", "2", "3+"]),
+  childCount: z.string().optional(),
   childEligibility: z.boolean(),
   householdEligibility: z.boolean(),
   inScope: z.boolean().refine(Boolean, "Confirm the estimator's eligibility requirements to continue."),
@@ -44,6 +45,9 @@ export const taxSchema = z.strictObject({
   if (value.children !== "0" && !value.childEligibility) {
     issue("childEligibility", "Confirm the credit rules for every child counted.");
   }
+  if (value.children === "3+" && !/^(?:[3-9]|[1-9]\d{1,5})$/.test(value.childCount ?? "")) {
+    issue("childCount", "Enter the total number of qualifying children, at least 3.");
+  }
 });
 
 export const saveSchema = z.strictObject({ contact: contactSchema, inputs: taxSchema, key: z.uuid() });
@@ -59,7 +63,7 @@ export function normalizeInputs(input: TaxInputs) {
     withheld: cents(input.withheld),
     spouseWages: joint ? cents(input.spouseWages?.trim() ?? "0") : 0,
     spouseWithheld: joint ? cents(input.spouseWithheld?.trim() ?? "0") : 0,
-    children: Number(input.children),
+    children: Number(input.children === "3+" ? input.childCount : input.children),
     childEligibility: input.children !== "0" && input.childEligibility,
     householdEligibility: input.status === "household" && input.householdEligibility,
     inScope: input.inScope,

@@ -47,6 +47,15 @@ test("requires eligibility before allowing a qualifying child count", () => {
   assert.equal(estimate({ children: "1", childEligibility: true, wages: "60000" }).nonrefundable, 220000);
 });
 
+test("requires and uses the exact count when three or more children qualify", () => {
+  const input = { children: "3+", childEligibility: true, wages: "100000" } as const;
+  assert.throws(() => estimate(input));
+  assert.throws(() => estimate({ ...input, childCount: "2" }));
+  assert.equal(estimate({ ...input, childCount: "3" }).nonrefundable, 660000);
+  assert.equal(estimate({ ...input, childCount: "4" }).nonrefundable, 880000);
+  assert.equal(estimate({ ...input, children: "2", childCount: "4" }).nonrefundable, 440000);
+});
+
 test("rounds child credit phaseout up per $1,000 over both MAGI thresholds", () => {
   const child = { children: "1", childEligibility: true } as const;
   assert.equal(estimate({ ...child, wages: "200000" }).nonrefundable, 220000);

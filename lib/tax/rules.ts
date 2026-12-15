@@ -21,5 +21,5 @@ export const taxRules = {
   },
 } as const;
 
-export const scope = "This estimate covers U.S. federal income tax on W-2 wages, the basic standard deduction, and qualifying child credits for up to two children. It excludes other income, itemized and special deductions (including for tips, overtime, and seniors), state and payroll taxes, other federal taxes, and other credits such as the Earned Income Tax Credit and Credit for Other Dependents.";
+export const scope = "This estimate covers U.S. federal income tax on W-2 wages, the basic standard deduction, and qualifying child credits. It uses the earned-income method for the refundable child credit. With three or more qualifying children, the alternative method based on payroll taxes may yield a higher refundable credit. It excludes other income, itemized and special deductions (including for tips, overtime, and seniors), state and payroll taxes, other federal taxes, and other credits such as the Earned Income Tax Credit and Credit for Other Dependents.";
 export const disclaimer = "For educational purposes only. Your actual federal refund or balance due may differ. Use IRS guidance or consult a tax professional when preparing your return.";

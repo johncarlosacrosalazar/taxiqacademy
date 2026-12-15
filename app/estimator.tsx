@@ -81,6 +81,7 @@ export function Estimator() {
     setError("");
     setSaveConfirmed(false);
     const inputs = { ...values };
+    if (inputs.children !== "3+") delete inputs.childCount;
     if (inputs.status !== "joint") {
       delete inputs.spouseWages;
       delete inputs.spouseWithheld;
@@ -193,11 +194,18 @@ export function Estimator() {
                 {moneyField("spouseWithheld", "Spouse’s federal withholding", "Add W-2 Box 2 amounts, or enter 0.")}
               </div>}
               <Field name="children" label="Children who qualify for the Child Tax Credit"
-                help="This estimator supports up to two qualifying children. Exclude other dependents.">
+                help="Exclude other dependents.">
                 {(id) => <select id="children" {...taxForm.register("children")} aria-describedby={id}>
                   <option value="0">None</option><option value="1">1 child</option><option value="2">2 children</option>
+                  <option value="3+">3+ children</option>
                 </select>}
               </Field>
+              {children === "3+" && (
+                <Field name="childCount" label="Total qualifying children" error={taxErrors.childCount?.message}>
+                  {(id) => <input id="childCount" inputMode="numeric" required maxLength={6}
+                    {...taxForm.register("childCount")} aria-invalid={!!taxErrors.childCount} aria-describedby={id} />}
+                </Field>
+              )}
               {children !== "0" && <div className="scope-box">
                 <p>Count a child if they are under 17 at year-end, meet the IRS relationship test, lived with you for over half the year, provided at most half their own support, and are claimed as your dependent. They must be a U.S. citizen, national, or resident alien, and file no joint return except to claim a refund of withholding or estimated tax.</p>
                 <p>Each counted child and at least one filer need an employment-valid Social Security number issued by the filing deadline, including extensions. On a joint return the other spouse also needs a timely SSN or ITIN.</p>
@@ -205,7 +213,7 @@ export function Estimator() {
               </div>}
               <div className="scope-box">
                 <p>{scope}</p>
-                {checkTax("inScope", "This describes my return. Each filer is a U.S. citizen or national living in the 50 states or D.C., was born on or after January 2, 1962, is not blind, and cannot be claimed as a dependent. I have no more than two qualifying children and am eligible for the basic standard deduction.")}
+                {checkTax("inScope", "This describes my return. Each filer is a U.S. citizen or national living in the 50 states or D.C., was born on or after January 2, 1962, is not blind, and cannot be claimed as a dependent. I am eligible for the basic standard deduction.")}
               </div>
             </fieldset>
             <p className="save-notice">When you click Calculate Estimate, Tax IQ Academy stores your name, email, marketing choice, tax inputs, and results.</p>
