@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { Estimator } from "./estimator";
 import { disclaimer, taxRules } from "@/lib/tax/rules";
 
-const parentHome = "https://taxiqtaxprep.com/home";
+const parentHome = "https://taxiqtaxprep.com/";
 
 function HeaderLinks() {
   return (
