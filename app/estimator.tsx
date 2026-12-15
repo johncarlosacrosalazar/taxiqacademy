@@ -181,7 +181,7 @@ export function Estimator() {
             </fieldset>
             <div className="contact-actions">
               <button className="primary" type="submit" disabled={!hydrated}>Continue to Estimator <span aria-hidden="true">→</span></button>
-              <p className="privacy">Your details and results are saved when you calculate your estimate.</p>
+              <p className="privacy">Calculating saves your estimate and may share your name and email with our contact system, HighLevel.</p>
             </div>
           </form>
         )}
@@ -300,7 +300,7 @@ export function Estimator() {
               </fieldset>
               <div className="calculate-actions">
                 <button className="primary" type="submit" disabled={waiting}>{waiting ? "Calculating…" : "Calculate Estimate"}</button>
-                <p className="save-notice">Calculating saves your contact information, marketing choice, tax inputs, and results.</p>
+                <p className="save-notice">Calculating saves your estimate and marketing choice. We may share your name and email with HighLevel.</p>
                 <div className="actions">
                   <button className="secondary" type="button" disabled={waiting} onClick={() => go("contact")}>Back</button>
                   <button className="text-button" type="button" disabled={waiting} onClick={() => taxForm.reset(emptyTax)}>Reset</button>

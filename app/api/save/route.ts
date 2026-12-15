@@ -1,4 +1,5 @@
 import { mutationError, readPayload, reply, trustedIp } from "@/lib/server/request";
+import { syncHighLevelContact } from "@/lib/server/highlevel";
 import { saveEstimate, takeSaveSlot } from "@/lib/server/save";
 import { saveSchema } from "@/lib/tax/validation";
 
@@ -15,6 +16,7 @@ export async function POST(request: Request) {
     if (await saveEstimate(parsed.data) === "conflict") {
       return reply({ error: "This estimate changed. Return to your inputs and calculate again." }, 409);
     }
+    await syncHighLevelContact(parsed.data.contact);
     return reply({ saved: true });
   } catch {
     return reply({ error: "We couldn't save your estimate. Please try again." }, 503);
