@@ -1,8 +1,9 @@
 import { isIP } from "node:net";
 
 export function mutationError(request: Request) {
-  const allowedOrigin = process.env.APP_ORIGIN ||
+  const configuredOrigin = process.env.APP_ORIGIN?.trim() ||
     (process.env.NODE_ENV === "development" ? "http://localhost:3000" : "");
+  const allowedOrigin = configuredOrigin.replace(/\/$/, "");
   if (!allowedOrigin || request.headers.get("origin") !== allowedOrigin ||
       request.headers.get("sec-fetch-site") === "cross-site") {
     return reply({ error: "This request must come from the estimator website." }, 403);

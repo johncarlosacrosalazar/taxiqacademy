@@ -21,7 +21,7 @@ function request(path: string, payload: object, sender = origin, headers = {}) {
 }
 
 test("contact to estimate, server validation, and cross-origin protection", async () => {
-  process.env.APP_ORIGIN = origin;
+  process.env.APP_ORIGIN = `${origin}/`;
   assert.equal(contactSchema.safeParse({ name: "Synthetic Person", email: "sample@example.test", marketing: false }).success, true);
   const calculated = await calculate(request("/api/calculate", inputs));
   assert.equal(calculated.status, 200);
