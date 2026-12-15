@@ -37,7 +37,9 @@ On macOS or Linux, run `RUN_DB_TESTS=1 node --env-file=.env --import tsx --test 
 
 ## Deployment
 
-With Node.js 22 and a reachable PostgreSQL database, run `npm run deploy` (or `npm.cmd run deploy` in PowerShell). This installs the locked dependencies, generates Prisma Client, builds the app, applies pending migrations, loads tax rules, and creates the root admin if needed. After it succeeds, run `npm start` to serve the production build. Stop any running development server in the same checkout before deploying because `npm ci` replaces installed dependencies.
+Use Node.js 22 and a reachable PostgreSQL database. Configure the hosting installer to include development dependencies, which are required during the build. For a manual deployment, stop any development server in the same checkout and run `npm ci --include=dev` before running `npm run deploy`.
+
+The deploy script uses the installed dependencies to generate Prisma Client, build the app, apply pending migrations, load tax rules, and create the root admin if needed. After it succeeds, run `npm start` to serve the production build. In PowerShell, use `npm.cmd` if script execution is disabled.
 
 - `DATABASE_URL` is required for saving and migrations. Use a server-only database URL, a dedicated database role, and TLS as required by your provider. Apply migrations and seed the same database before accepting traffic.
 - `APP_ORIGIN` is the exact browser origin, such as `https://estimator.example.com`, with no trailing slash. Use HTTPS in production. Local development uses `http://localhost:3000` by default.
