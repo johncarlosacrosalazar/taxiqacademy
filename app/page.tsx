@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Estimator } from "./estimator";
+import { BannerParticles } from "./banner-particles";
 import { RefundIntro } from "./refund-intro";
 import { disclaimer, taxRules } from "@/lib/tax/rules";
 
@@ -48,7 +49,7 @@ export default function Home() {
               loading="eager"
             />
           </div>
-          <div className="prep-banner-particles" aria-hidden="true" />
+          <BannerParticles />
           <div className="prep-banner-copy">
             <p id="filing-banner-title" className="prep-banner-title">
               <strong>FILE WITH TAX IQ</strong>

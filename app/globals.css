@@ -152,6 +152,9 @@ main { flex: 1; }
   position: absolute;
   inset: 0;
 }
+.prep-banner-particles[data-particles-active]::before,
+.prep-banner-particles[data-particles-active]::after { content: none; }
+.prep-banner-particles canvas { display: block; }
 .prep-banner-particles::before {
   --spark: rgb(251 211 118 / .9);
   background:
@@ -220,8 +223,6 @@ main { flex: 1; }
 .refund-intro p { max-width: 390px; color: #4e6278; line-height: 1.6; }
 
 @media screen and (prefers-reduced-motion: no-preference) {
-  .prep-banner-particles::before { animation: prep-particle-drift 5.5s ease-in-out -1.5s infinite alternate; }
-  .prep-banner-particles::after { animation: prep-particle-drift 8s ease-in-out -4s infinite alternate-reverse; }
   .prep-banner-image { animation: prep-portrait-settle 1.45s cubic-bezier(.2, .65, .25, 1) both; }
   .prep-banner-title > * {
     animation: prep-text-rise 740ms cubic-bezier(.2, .65, .25, 1) both;
@@ -255,11 +256,6 @@ main { flex: 1; }
     inset: 58% 0 0;
     mask-image: linear-gradient(0deg, #000 62%, transparent);
   }
-}
-
-@keyframes prep-particle-drift {
-  from { opacity: .65; transform: translate(-8px, 16px); }
-  to { opacity: 1; transform: translate(16px, -19px); }
 }
 
 @keyframes prep-portrait-settle {
