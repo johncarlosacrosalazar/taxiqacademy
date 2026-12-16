@@ -48,6 +48,7 @@ export default function Home() {
               loading="eager"
             />
           </div>
+          <div className="prep-banner-particles" aria-hidden="true" />
           <div className="prep-banner-copy">
             <p id="filing-banner-title" className="prep-banner-title">
               <strong>FILE WITH TAX IQ</strong>
